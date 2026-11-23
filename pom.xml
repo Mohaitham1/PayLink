@@ -11,8 +11,8 @@
 	<groupId>com.paylink</groupId>
 	<artifactId>paylink</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
+	<name>PayLink</name>
+	<description>Digital Wallet and Bill Payment Backend System</description>
 	<url/>
 	<licenses>
 		<license/>

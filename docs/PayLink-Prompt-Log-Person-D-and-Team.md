@@ -93,20 +93,53 @@ AI helped review the database design by checking whether the entities and relati
 
 ## Person C – Architecture Lead
 
-### C-01
-- **Task:**
-- **Prompt:**
-- **AI Response Summary:**
-- **Verdict (Accepted / Fixed / Rejected):**
-- **Reason:**
+## Person C – Architecture Lead
 
-### C-02
-- **Task:**
-- **Prompt:**
-- **AI Response Summary:**
-- **Verdict (Accepted / Fixed / Rejected):**
-- **Reason:**
+### C-01 – Writing Stories FR-15 to FR-21 and the Modifiability NFR
 
+**Task:** Write the user stories for FR-15 to FR-21 and one Modifiability NFR.
+
+**Prompt:**
+
+> **Role:** Person C, architecture lead. **Context:** I uploaded the project brief, the team plan, and the repo `pom.xml` and `README.md`. **Request:** "Do all Person C's work and tell me which assumptions you made." Write stories FR-15 to FR-21 in the plan's template, and the Modifiability NFR. **Constraints:** Given/When/Then with concrete numbers from brief section 2.6; priorities from the FR table; one NFR with a number and a measurement method. **Output:** a markdown file.
+
+**AI Response Summary:**
+
+AI produced seven stories (US-15 to US-21) with 3 to 5 acceptance criteria each, one NFR (NFR-05, adding a biller), and a table of 15 ambiguities with decisions (AMB-C1 to AMB-C15).
+
+**Verdict:** Accepted after checking.
+
+**Reason:** I recomputed every number in the stories. For example, 1.5% of 250.50 is 3.7575, which rounds half up to 3.76. A customer who has paid 4,800 and pays 200 more reaches exactly 5,000, which is allowed. The 6th payment at 10:00:50 is blocked, and a payment at 10:01:01 passes the sliding window. Decisions that go beyond the brief (the customer's wallet is charged for agent payments, the fee is excluded from the daily limit, the TopUpNet callback wait is 30 minutes) were listed as ambiguities for the team to confirm, not hidden.
+
+**Final Outcome:** The output was split into `Stories-C.md` (user stories) and `NFR-Modifiability-C.md` (the NFR).
+
+---
+
+### C-02 – Reviewing the Class Diagram Against the Brief
+
+**Task:** Check the Domain Class Diagram against the brief and find anything that contradicts it.
+
+**Prompt:**
+
+> Check the class diagram against brief sections 2.5, 2.6, FR-5 and the plan's consistency checklist. List anything that contradicts the brief.
+
+**AI Response Summary:**
+
+AI found two modelling errors in the first draft:
+1. `Hold "1" -- "1" Payment` said every payment has a hold, but a `Rejected` payment never gets one, so the hold must be optional (`0..1`).
+2. Payment states were written `FUNDS_HELD` and `SENT_TO_BILLER`, which would not match the state diagram and sequence diagrams that use the brief's names `FundsHeld` and `SentToBiller`.
+
+**Verdict:** Fixed (first answer wrong).
+
+**Reason:** Both errors contradicted the brief. A rejected payment never holds money, and the state names must be identical in every diagram. I fixed the relationship to `Hold "0..1" -- "1" Payment` and changed the state names to the exact names from brief section 2.5, with a note that Java constants may be UPPER_SNAKE_CASE.
+
+**Improved Prompt:**
+
+> Use the state names exactly as in brief section 2.5, and model the hold as optional because Rejected payments never hold money.
+
+**Final Outcome:** The class diagram now has an optional hold and uses the brief's state names. The wallet has no stored balance (available and held balances are computed from ledger entries, FR-5), which I confirmed by reading the diagram.
+
+---
 ---
 
 ## Final Checklist

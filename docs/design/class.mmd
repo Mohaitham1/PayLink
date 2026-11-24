@@ -1,0 +1,202 @@
+---
+title: PayLink - Domain class diagram (Phase 1)
+config:
+  layout: dagre
+  class:
+    hideEmptyMembersBox: true
+---
+classDiagram
+direction TB
+
+%% Money = BigDecimal (exact decimal, scale 2, HALF_UP), never float.
+%% Pattern hierarchies (State, Strategy, Chain, Adapter, Observer, Command) are in class-patterns.mmd.
+%% Colours = modules:  blue Accounts and Wallet | green Biller Catalog | orange Payment Processing
+%%                     purple Fees and Commissions | red Fraud Checks | teal Biller Integration
+%%                     yellow Notifications | grey Reconciliation
+
+class Customer {
+  <<Accounts>>
+  UUID id
+  String fullName
+  String phoneNumber
+  VerificationLevel verificationLevel
+  AccountStatus status
+  Instant blockedUntil
+}
+class Agent {
+  <<Accounts>>
+  UUID id
+  String name
+  String terminalId
+}
+class Wallet {
+  <<Accounts>>
+  UUID id
+  WalletType type
+  availableBalance() Money
+  heldBalance() Money
+}
+class LedgerEntry {
+  <<Accounts>>
+  UUID id
+  Bucket bucket
+  Money amount
+  EntryType type
+  String actor
+  String reason
+  Instant createdAt
+}
+class Hold {
+  <<Accounts>>
+  UUID id
+  Money amount
+  HoldStatus status
+  capture()
+  release()
+}
+
+class Biller {
+  <<Catalog>>
+  UUID id
+  String code
+  String name
+  ProtocolType protocol
+  boolean active
+}
+class BillerService {
+  <<Catalog>>
+  UUID id
+  String name
+  Money minAmount
+  Money maxAmount
+  boolean active
+}
+class RequiredInputField {
+  <<Catalog>>
+  String name
+  String validationPattern
+}
+
+class Payment {
+  <<Payments>>
+  UUID id
+  String reference
+  String idempotencyKey
+  Money billAmount
+  Money feeAmount
+  Money totalAmount
+  PaymentStatus status
+  String reasonCode
+  Instant createdAt
+}
+class PaymentHistoryEntry {
+  <<Payments>>
+  PaymentStatus fromStatus
+  PaymentStatus toStatus
+  String reason
+  Instant occurredAt
+}
+
+class FeeStrategy {
+  <<Fees - interface>>
+  calculate(Money, Instant) Money
+}
+class Promotion {
+  <<Fees>>
+  LocalDate startDate
+  LocalDate endDate
+}
+class Commission {
+  <<Fees>>
+  UUID id
+  Money amount
+  CommissionStatus status
+}
+
+class FraudRule {
+  <<Fraud - interface>>
+  check(PaymentContext) FraudDecision
+}
+
+class BillerAdapter {
+  <<Billers - interface>>
+  inquire(request) BillInquiryResult
+  pay(request) BillerPaymentResult
+  queryStatus(reference) BillerPaymentResult
+}
+
+class Notification {
+  <<Notify>>
+  UUID id
+  NotificationChannelType channel
+  NotificationStatus status
+  int retryCount
+}
+
+class SettlementFile {
+  <<Recon>>
+  UUID id
+  LocalDate businessDate
+  String fileName
+}
+class SettlementLine {
+  <<Recon>>
+  String billerReference
+  String paylinkReference
+  Money amount
+}
+class ReconciliationDifference {
+  <<Recon>>
+  DifferenceType type
+  ReviewStatus reviewStatus
+}
+
+Customer "1" --> "1" Wallet : owns
+Agent "1" --> "1" Wallet : owns
+Wallet "1" *-- "0..*" LedgerEntry : balance = sum of
+Wallet "1" --> "0..*" Hold : reserves
+Hold "0..1" -- "1" Payment : money for
+
+Payment "0..*" --> "1" Customer : payer
+Payment "0..*" --> "0..1" Agent : at terminal of
+Payment "0..*" --> "1" BillerService : pays
+Payment "1" *-- "1..*" PaymentHistoryEntry : history
+Commission "0..*" --> "1" Payment : from
+Commission "0..*" --> "1" Agent : earned by
+Notification "0..*" --> "0..1" Payment : about
+FraudRule ..> Payment : checks
+
+Biller "1" --> "1..*" BillerService : offers
+Biller "1" --> "1" BillerAdapter : spoken through
+BillerService "1" *-- "1..*" RequiredInputField
+BillerService "1" --> "1" FeeStrategy : fee rule
+Promotion "0..*" --> "1" Biller : applies to
+
+SettlementFile "0..*" --> "1" Biller : from
+SettlementFile "1" *-- "0..*" SettlementLine
+SettlementFile "1" --> "0..*" ReconciliationDifference : report finds
+ReconciliationDifference "0..*" --> "0..1" Payment : flags
+
+note for Wallet "No stored balance (FR-5): available = SUM of AVAILABLE entries, held = SUM of HELD entries"
+note for Payment "Status: Initiated, FundsHeld, SentToBiller, Completed, Failed, Unknown, Rejected, Refunded"
+note for Hold "Status: ACTIVE, CAPTURED, RELEASED. Rejected payments never get a hold"
+
+style Customer fill:#dbeafe,stroke:#2563eb,color:#111
+style Agent fill:#dbeafe,stroke:#2563eb,color:#111
+style Wallet fill:#dbeafe,stroke:#2563eb,color:#111
+style LedgerEntry fill:#dbeafe,stroke:#2563eb,color:#111
+style Hold fill:#dbeafe,stroke:#2563eb,color:#111
+style Biller fill:#dcfce7,stroke:#16a34a,color:#111
+style BillerService fill:#dcfce7,stroke:#16a34a,color:#111
+style RequiredInputField fill:#dcfce7,stroke:#16a34a,color:#111
+style Payment fill:#ffedd5,stroke:#ea580c,color:#111
+style PaymentHistoryEntry fill:#ffedd5,stroke:#ea580c,color:#111
+style FeeStrategy fill:#f3e8ff,stroke:#9333ea,color:#111
+style Promotion fill:#f3e8ff,stroke:#9333ea,color:#111
+style Commission fill:#f3e8ff,stroke:#9333ea,color:#111
+style FraudRule fill:#fee2e2,stroke:#dc2626,color:#111
+style BillerAdapter fill:#ccfbf1,stroke:#0d9488,color:#111
+style Notification fill:#fef9c3,stroke:#ca8a04,color:#111
+style SettlementFile fill:#e5e7eb,stroke:#6b7280,color:#111
+style SettlementLine fill:#e5e7eb,stroke:#6b7280,color:#111
+style ReconciliationDifference fill:#e5e7eb,stroke:#6b7280,color:#111

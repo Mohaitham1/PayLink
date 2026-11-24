@@ -1,0 +1,80 @@
+@startuml architecture
+title PayLink - Hexagonal modular monolith (one deployable Spring Boot application)
+
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam rectangle {
+  RoundCorner 12
+}
+skinparam defaultTextAlignment center
+
+actor "Customer / Agent /\nSupport / Admin" as USER
+cloud "Billers\n(ElectroCo REST, AquaCo SOAP-XML,\nTopUpNet async, NetCo batch CSV)\n(mock servers)" as BILLERS
+cloud "SMS / Email / Push\nproviders" as PROVIDERS
+database "Microsoft SQL Server\n(Flyway migrations)" as DB
+
+rectangle "PayLink application  (package com.paylink.<module>.{api, application, domain, infrastructure})" as APP {
+
+  rectangle "1. API layer - driving adapters" as L1 #E8F0FE {
+    component "REST controllers\n(OpenAPI)" as REST
+    component "Biller callback\nendpoint (TopUpNet)" as CB
+    component "Schedulers\n(retries, nightly job)" as SCH
+  }
+
+  rectangle "2. Application layer - use cases / orchestration" as L2 #E6F4EA {
+    component "Payment Processing\nPaymentService, idempotency,\nState pattern, Command (retries)" as PP
+    component "Reconciliation (extra)\nsettlement file vs. records,\ndifference report" as RC
+  }
+
+  rectangle "3. Domain layer - business rules" as L3 #FFF8E1 {
+    component "Accounts and Wallet\nWallet, LedgerEntry, Hold" as AW
+    component "Fees and Commissions\nStrategy: fixed, %, tiered,\npromotion; commission" as FC
+    component "Fraud Checks (extra)\nChain of Responsibility" as FR
+    component "Biller Catalog\nBiller, BillerService,\ninput fields" as BC
+  }
+
+  rectangle "4. Infrastructure layer - driven adapters" as L4 #FCE8E6 {
+    component "Biller Integration\nBillerAdapter port +\nElectroCo / AquaCo / TopUpNet / NetCo\nAdapter + Factory" as BI
+    component "Notifications\nObserver; Sms / Email / Push\nchannels + retry" as NT
+    component "Persistence\nJPA repositories" as PERS
+  }
+}
+
+USER --> REST : HTTPS / JSON
+BILLERS --> CB : async callback
+
+REST --> PP : use cases
+REST --> AW : wallet, top-up,\nblock / unblock
+REST --> BC : catalog, admin
+REST --> RC : report
+CB --> BI : parse callback
+SCH --> PP : retry Unknown\npayments
+SCH --> RC : nightly run
+
+BI --> PP : confirm / fail\n(callback)
+PP --> AW : hold, capture,\nrelease (public interface)
+PP --> FC : quote fee
+PP --> FR : check rules
+PP --> BC : service rules
+PP --> BI : BillerAdapter\n(public interface only)
+PP ..> NT : PaymentEvent\n(Observer, async)
+RC --> PP : settle Unknown /\nflag differences
+RC --> BI : read settlement file
+
+AW --> PERS
+PP --> PERS
+BC --> PERS
+RC --> PERS
+NT --> PERS
+PERS --> DB : SQL
+
+BI --> BILLERS : REST / SOAP / CSV
+NT --> PROVIDERS : SMS / email / push
+
+note bottom of APP
+  Rules: modules talk only through each other's public interface (never internals).
+  Dependencies point inward: adapters depend on interfaces, the core never depends on a concrete biller.
+  Adding a biller = a new adapter class in Biller Integration + configuration, nothing else.
+end note
+
+@enduml

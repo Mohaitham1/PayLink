@@ -1,0 +1,213 @@
+
+erDiagram
+
+    CUSTOMERS {
+        UUID id PK
+        VARCHAR full_name
+        VARCHAR phone_number UK
+        VARCHAR credential_hash
+        VARCHAR verification_level
+        VARCHAR status
+        TIMESTAMP blocked_until
+    }
+
+    AGENTS {
+        UUID id PK
+        VARCHAR name
+        VARCHAR terminal_id UK
+        VARCHAR credential_hash
+    }
+
+    WALLETS {
+        UUID id PK
+        VARCHAR wallet_type
+        UUID customer_id FK
+        UUID agent_id FK
+        UUID biller_id FK
+    }
+
+    LEDGER_ENTRIES {
+        UUID id PK
+        UUID wallet_id FK
+        UUID payment_id FK
+        UUID hold_id FK
+        VARCHAR bucket
+        DECIMAL amount
+        VARCHAR entry_type
+        VARCHAR actor
+        VARCHAR reason
+        TIMESTAMP created_at
+    }
+
+    HOLDS {
+        UUID id PK
+        UUID wallet_id FK
+        UUID payment_id FK, UK
+        DECIMAL amount
+        VARCHAR status
+    }
+
+    BILLERS {
+        UUID id PK
+        VARCHAR code UK
+        VARCHAR name
+        VARCHAR protocol
+        BOOLEAN active
+    }
+
+    BILLER_SERVICES {
+        UUID id PK
+        UUID biller_id FK
+        VARCHAR name
+        DECIMAL min_amount
+        DECIMAL max_amount
+        BOOLEAN active
+    }
+
+    REQUIRED_INPUT_FIELDS {
+        UUID id PK
+        UUID biller_service_id FK
+        VARCHAR name
+        VARCHAR validation_pattern
+    }
+
+    PAYMENTS {
+        UUID id PK
+        UUID customer_id FK
+        UUID agent_id FK
+        UUID biller_service_id FK
+        VARCHAR reference UK
+        VARCHAR biller_reference
+        JSON input_values
+        DECIMAL bill_amount
+        DECIMAL fee_amount
+        DECIMAL total_amount
+        VARCHAR status
+        VARCHAR reason_code
+        TIMESTAMP created_at
+    }
+
+    PAYMENT_HISTORY_ENTRIES {
+        UUID id PK
+        UUID payment_id FK
+        VARCHAR from_status
+        VARCHAR to_status
+        VARCHAR reason
+        TIMESTAMP occurred_at
+    }
+
+    IDEMPOTENCY_RECORDS {
+        VARCHAR idempotency_key PK
+        UUID payment_id FK, UK
+        VARCHAR request_hash
+        TIMESTAMP created_at
+    }
+
+    FEE_CONFIGS {
+        UUID id PK
+        UUID biller_service_id FK, UK
+        VARCHAR strategy_type
+        DECIMAL fixed_amount
+        DECIMAL percentage_rate
+        DECIMAL minimum_fee
+        DECIMAL threshold_amount
+        DECIMAL lower_tier_fee
+        DECIMAL upper_tier_fee
+    }
+
+    PROMOTIONS {
+        UUID id PK
+        UUID biller_id FK
+        DATE start_date
+        DATE end_date
+    }
+
+    COMMISSIONS {
+        UUID id PK
+        UUID payment_id FK, UK
+        UUID agent_id FK
+        DECIMAL amount
+        VARCHAR status
+    }
+
+    NOTIFICATIONS {
+        UUID id PK
+        UUID customer_id FK
+        UUID payment_id FK
+        VARCHAR channel
+        VARCHAR template_code
+        VARCHAR reason_code
+        VARCHAR status
+        INT retry_count
+        TIMESTAMP created_at
+    }
+
+    SETTLEMENT_FILES {
+        UUID id PK
+        UUID biller_id FK
+        DATE business_date
+        VARCHAR file_name
+    }
+
+    SETTLEMENT_LINES {
+        UUID id PK
+        UUID settlement_file_id FK
+        VARCHAR biller_reference
+        VARCHAR paylink_reference
+        DECIMAL amount
+    }
+
+    RECONCILIATION_DIFFERENCES {
+        UUID id PK
+        UUID settlement_file_id FK
+        UUID payment_id FK
+        VARCHAR difference_type
+        VARCHAR review_status
+        VARCHAR note
+    }
+
+    AUDIT_LOG_ENTRIES {
+        UUID id PK
+        VARCHAR actor
+        VARCHAR action
+        VARCHAR entity_type
+        UUID entity_id
+        DECIMAL amount
+        VARCHAR reason
+        TIMESTAMP created_at
+    }
+
+    CUSTOMERS o|--o| WALLETS : owns
+    AGENTS o|--o| WALLETS : owns
+    BILLERS o|--o| WALLETS : payable_account
+
+    WALLETS ||--o{ LEDGER_ENTRIES : has
+    WALLETS ||--o{ HOLDS : reserves
+
+    PAYMENTS ||--o| HOLDS : has_hold
+    PAYMENTS o|--o{ LEDGER_ENTRIES : creates
+    HOLDS o|--o{ LEDGER_ENTRIES : causes
+
+    BILLERS ||--|{ BILLER_SERVICES : offers
+    BILLER_SERVICES ||--|{ REQUIRED_INPUT_FIELDS : requires
+    BILLER_SERVICES ||--|| FEE_CONFIGS : has_fee_rule
+
+    CUSTOMERS ||--o{ PAYMENTS : makes
+    AGENTS o|--o{ PAYMENTS : assists_with
+    BILLER_SERVICES ||--o{ PAYMENTS : receives
+
+    PAYMENTS ||--|{ PAYMENT_HISTORY_ENTRIES : has_history
+    PAYMENTS ||--o| IDEMPOTENCY_RECORDS : has_idempotency
+
+    PAYMENTS ||--o| COMMISSIONS : generates
+    AGENTS ||--o{ COMMISSIONS : earns
+
+    CUSTOMERS ||--o{ NOTIFICATIONS : receives
+    PAYMENTS o|--o{ NOTIFICATIONS : relates_to
+
+    BILLERS ||--o{ PROMOTIONS : has
+    BILLERS ||--o{ SETTLEMENT_FILES : sends
+
+    SETTLEMENT_FILES ||--o{ SETTLEMENT_LINES : contains
+    SETTLEMENT_FILES ||--o{ RECONCILIATION_DIFFERENCES : reports
+    PAYMENTS o|--o{ RECONCILIATION_DIFFERENCES : flagged_in

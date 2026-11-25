@@ -2,9 +2,29 @@
 
 **A backend platform for digital wallet management and bill payments in Egypt.**
 
-PayLink is a software engineering project focused on building a secure, reliable, and scalable backend system that enables users to manage digital wallets, make payments, and pay essential bills through integrated biller services.
+PayLink is a software engineering project focused on building a secure, reliable, and maintainable backend system that enables users to manage digital wallets, make payments, and pay essential bills through integrated biller services.
 
-The project is being developed using **Java and Spring Boot**, with **Microsoft SQL Server** as its relational database.
+The platform is being developed using Java and Spring Boot, with Microsoft SQL Server as its relational database.
+
+---
+
+## Table of Contents
+
+- [Project Overview](#project-overview)
+- [Technology Stack](#technology-stack)
+- [Architecture](#architecture)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [Running with Docker Compose](#running-with-docker-compose)
+- [Health Endpoint](#health-endpoint)
+- [Testing and Code Quality](#testing-and-code-quality)
+- [Continuous Integration](#continuous-integration)
+- [Database and Migrations](#database-and-migrations)
+- [Reliability and Security Goals](#reliability-and-security-goals)
+- [Development Workflow](#development-workflow)
+- [Documentation](#documentation)
+- [Project Information](#project-information)
+- [Official Documentation](#official-documentation)
 
 ---
 
@@ -12,11 +32,16 @@ The project is being developed using **Java and Spring Boot**, with **Microsoft 
 
 PayLink aims to simplify everyday financial transactions by providing a unified platform for digital wallet operations and bill payments.
 
-The system is designed around a modular backend architecture, with an emphasis on maintainability, data consistency, transaction reliability, and software engineering best practices.
+The system is designed around a modular backend architecture, emphasizing:
+
+- Maintainability and separation of concerns.
+- Financial transaction integrity.
+- Secure wallet operations.
+- Reliable payment processing.
+- Consistent database management.
+- Automated testing and continuous integration.
 
 ### Core Modules
-
-The planned system consists of the following modules:
 
 | Module | Responsibility |
 |---|---|
@@ -38,36 +63,37 @@ Additional capabilities, including fraud checks and reconciliation, may be incor
 | Java 25 | Primary programming language |
 | Spring Boot 4.2.0 | Backend application framework |
 | Maven | Dependency management and build automation |
-| Spring Web MVC | RESTful API development |
+| Spring Web MVC | REST API development |
 | Spring Data JPA | Database access and persistence |
 | Hibernate | Object-relational mapping |
-| Microsoft SQL Server | Relational database |
+| Microsoft SQL Server 2022 | Relational database |
 | Microsoft JDBC Driver | Java-to-SQL Server connectivity |
 | Flyway | Database schema versioning and migrations |
 | Spring Validation | Request and data validation |
-| Spring Boot Actuator | Application health and monitoring |
+| Spring Boot Actuator | Application monitoring capabilities |
 | JUnit / Spring Boot Test | Automated testing |
+| Docker | Application containerization |
+| Docker Compose | Multi-container application orchestration |
+| GitHub Actions | Continuous integration |
+| Checkstyle | Java code style validation |
 
 ---
 
 ## Architecture
 
-PayLink is planned as a **Modular Monolith following Hexagonal Architecture principles**.
+PayLink follows a **Modular Monolith architecture based on Hexagonal Architecture principles**.
 
-The initial implementation will run as one deployable Spring Boot application, while maintaining clear boundaries between business modules and infrastructure concerns.
+The application runs as a single deployable Spring Boot application while maintaining clear boundaries between business modules and infrastructure concerns.
 
-This approach allows the team to develop and test modules independently while avoiding the operational complexity of introducing microservices too early.
-
-### Architectural Direction
+This approach provides:
 
 - Separation of business logic from infrastructure.
 - Clear responsibilities for controllers, services, and repositories.
 - Dependency inversion through interfaces.
 - Database access isolated behind persistence components.
 - External biller integrations handled through dedicated adapters.
-- Asynchronous processing for workflows that do not need to block the main payment flow.
 
-**Future direction:** Notifications and Reconciliation are candidates for evolution toward event-driven or service-based components.
+The modular structure supports independent development and testing without introducing the operational complexity of microservices prematurely.
 
 ---
 
@@ -79,28 +105,34 @@ The repository follows the standard Maven and Spring Boot project structure.
 PayLink/
 │
 ├── .github/
-│   └── workflows/              # GitHub Actions CI/CD workflows
+│   └── workflows/
+│       └── ci.yml                 # GitHub Actions CI pipeline
 │
 ├── docs/
-│   ├── adr/                    # Architecture Decision Records
-│   ├── design/                 # Architecture and design diagrams
-│   └── requirements/           # Functional and non-functional requirements
+│   ├── adr/                       # Architecture Decision Records
+│   ├── design/                    # Architecture and design diagrams
+│   └── requirements/              # Functional and non-functional requirements
 │
 ├── src/
 │   ├── main/
 │   │   ├── java/
-│   │   │   └── com/paylink/    # Application source code
+│   │   │   └── com/paylink/
+│   │   │       ├── health/        # Application health endpoint
+│   │   │       └── PaylinkApplication.java
 │   │   │
 │   │   └── resources/
 │   │       ├── db/
-│   │       │   └── migration/  # Flyway database migrations
+│   │       │   └── migration/     # Flyway migration scripts
 │   │       └── application.properties
 │   │
 │   └── test/
-│       └── java/               # Automated tests
+│       └── java/                  # Automated tests
 │
+├── .dockerignore
+├── .env.example                   # Environment variable template
 ├── .gitignore
-├── .gitattributes
+├── Dockerfile                     # Application container image
+├── docker-compose.yml             # Application and database services
 ├── mvnw
 ├── mvnw.cmd
 ├── pom.xml
@@ -115,12 +147,16 @@ As development progresses, the Java source structure will be expanded into dedic
 
 ### Prerequisites
 
-Before setting up the project, make sure you have:
+Before running the project, make sure you have:
 
-- Java Development Kit (JDK) 25.
 - Git.
+- Docker Desktop with Docker Compose support.
+- An internet connection for the initial image and dependency downloads.
+
+For local development outside Docker, you will also need:
+
+- JDK 25.
 - An IDE such as IntelliJ IDEA, Eclipse, or Visual Studio Code.
-- Docker Desktop and Microsoft SQL Server container support (for the planned database setup).
 
 Maven is provided through the Maven Wrapper, so a separate Maven installation is not required.
 
@@ -136,130 +172,265 @@ git clone https://github.com/Mohaitham1/PayLink.git
 cd PayLink
 ```
 
-### 3. Verify the Java Environment
+---
 
-```bash
-java -version
-```
+## Running with Docker Compose
 
-The project currently targets Java 25.
+Docker Compose runs the PayLink Spring Boot application and Microsoft SQL Server together.
 
-You can also verify the Maven Wrapper:
+### Step 1 — Configure Environment Variables
+
+Create your local environment file from the provided template.
 
 **Windows (PowerShell):**
 
 ```powershell
-.\mvnw.cmd -version
+Copy-Item .env.example .env
 ```
 
 **Linux / macOS:**
 
 ```bash
-./mvnw -version
+cp .env.example .env
 ```
 
-### 4. Build the Project
+Open `.env` and replace the placeholder passwords with your own strong passwords.
 
-**Windows (PowerShell):**
+The environment file contains the configuration required by the database and application.
 
-```powershell
-.\mvnw.cmd clean package -DskipTests
-```
+**Important:** Never commit `.env` or expose database credentials. The `.env.example` file is safe to share because it contains placeholders.
 
-**Linux / macOS:**
+### Step 2 — Build and Start the Services
 
 ```bash
-./mvnw clean package -DskipTests
+docker compose up --build -d
 ```
 
-This command cleans previous build output, compiles the application, and packages it into an executable Spring Boot JAR.
+This command:
 
-> **Current setup note:** The initial Spring Boot scaffold has been successfully packaged. Database configuration and application startup instructions will be added after the SQL Server environment is configured.
+1. Builds the PayLink application Docker image.
+2. Starts the SQL Server database container.
+3. Starts the Spring Boot application container.
+4. Connects the application to the database through the Docker Compose network.
+
+The application waits for the database health check before starting.
+
+### Step 3 — Verify the Containers
+
+```bash
+docker compose ps
+```
+
+Check that:
+
+- The database container reports `healthy`.
+- The application container is running.
+
+### Step 4 — Access the Application
+
+Open the health endpoint:
+
+http://localhost:8080/health
+
+Expected response:
+
+```json
+{
+  "status": "UP"
+}
+```
+
+### Step 5 — View Application Logs
+
+```bash
+docker compose logs app
+```
+
+To follow the logs continuously:
+
+```bash
+docker compose logs -f app
+```
+
+### Step 6 — Stop the Services
+
+```bash
+docker compose down
+```
+
+This stops and removes the containers while preserving the database volume.
+
+To remove the database volume and its stored data as well:
+
+```bash
+docker compose down -v
+```
+
+**Warning:** The second command permanently removes the persisted database data in that Docker volume.
 
 ---
 
-## Database
+## Health Endpoint
 
-**Database engine:** Microsoft SQL Server
+PayLink currently provides a basic application health endpoint.
 
-PayLink uses Spring Data JPA for persistence and Flyway for version-controlled database schema changes.
+| Property | Value |
+|---|---|
+| Method | GET |
+| Endpoint | `/health` |
+| Port | 8080 |
+| Success Status | HTTP 200 |
+| Response | `{"status":"UP"}` |
 
-Planned database setup:
+Example request:
+
+```http
+GET http://localhost:8080/health
+```
+
+Example response:
+
+```json
+{
+  "status": "UP"
+}
+```
+
+This endpoint provides a simple way to verify that the application is running and responding to HTTP requests.
+
+---
+
+## Testing and Code Quality
+
+Automated testing and code quality checks are integrated into the Maven build process.
+
+### Run Tests and Verification
+
+**Windows (PowerShell):**
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+**Linux / macOS:**
+
+```bash
+./mvnw clean verify
+```
+
+The Maven verification lifecycle includes:
+
+- Project compilation.
+- Automated test execution.
+- Checkstyle validation.
+
+### Current Automated Test
+
+The project currently includes a Spring MVC test that verifies:
+
+- The `/health` endpoint responds successfully.
+- The HTTP status is `200 OK`.
+- The response contains the expected application status.
+
+### Code Style
+
+PayLink uses Checkstyle with Google Java Style rules to maintain consistent Java formatting and coding conventions.
+
+Style violations are checked during Maven verification and can cause the build to fail.
+
+---
+
+## Continuous Integration
+
+PayLink uses **GitHub Actions** to automate build, testing, and code quality checks.
+
+The workflow is located at:
+
+```text
+.github/workflows/ci.yml
+```
+
+### CI Triggers
+
+The workflow runs automatically on:
+
+- Push events.
+- Pull request events.
+
+### CI Pipeline
+
+The pipeline performs the following steps:
+
+1. Checks out the repository.
+2. Sets up Temurin JDK 25.
+3. Configures Maven dependency caching.
+4. Executes the Maven verification lifecycle.
+5. Runs automated tests.
+6. Validates Java code style using Checkstyle.
+
+The goal is to ensure that changes are verified before they are integrated into the main branch.
+
+---
+
+## Database and Migrations
+
+**Database engine:** Microsoft SQL Server 2022
+
+PayLink uses Spring Data JPA for persistence and Flyway for version-controlled database schema management.
+
+The database environment is configured through environment variables rather than hardcoded credentials.
+
+### Database Management
+
+The current setup includes:
 
 - SQL Server running through Docker Compose.
 - Environment-based database configuration.
-- Versioned SQL migration scripts.
-- JPA entities and repositories.
-- Relational constraints and transaction management.
+- JDBC connectivity between Spring Boot and SQL Server.
+- Flyway integration for database migrations.
+- Persistent database storage through a Docker volume.
 
-Database credentials and other sensitive configuration must be supplied through environment variables rather than committed to the repository.
+Database schema changes will be managed through versioned SQL migration scripts located in:
 
----
-
-## Testing Strategy
-
-Testing will be an essential part of PayLink's development process.
-
-The project will use automated tests to verify business rules, application behavior, and critical payment scenarios.
-
-Planned testing coverage includes:
-
-- Unit testing of business logic.
-- Integration testing of application components.
-- REST API testing.
-- Database and persistence testing.
-- Payment reliability and failure-handling scenarios.
-- Concurrency and idempotency testing.
-
-Particular attention will be given to financial transaction integrity and preventing duplicate charges.
+```text
+src/main/resources/db/migration/
+```
 
 ---
 
-## Reliability & Security Goals
+## Reliability and Security Goals
 
 PayLink is being designed with the following engineering priorities:
 
-- **Transaction Integrity:** Prevent inconsistent wallet balances and incomplete financial operations.
-- **Idempotency:** Prevent duplicate processing of the same payment request.
-- **Concurrency Safety:** Protect wallet balances during simultaneous transactions.
-- **Failure Handling:** Handle biller timeouts, failed payments, and uncertain transaction outcomes.
-- **Input Validation:** Validate incoming requests before processing.
-- **Observability:** Monitor application health and operational behavior.
-- **Secure Configuration:** Keep credentials and sensitive settings outside source control.
+| Principle | Objective |
+|---|---|
+| Transaction Integrity | Prevent inconsistent wallet balances and incomplete financial operations |
+| Idempotency | Prevent duplicate processing of the same payment request |
+| Concurrency Safety | Protect wallet balances during simultaneous transactions |
+| Failure Handling | Handle biller timeouts, failed payments, and uncertain transaction outcomes |
+| Input Validation | Validate incoming requests before processing |
+| Observability | Monitor application health and operational behavior |
+| Secure Configuration | Keep credentials and sensitive settings outside source control |
 
-These are design goals and will be implemented and tested throughout development.
-
----
-
-## Development Roadmap
-
-| Phase | Focus | Status |
-|---|---|---|
-| 1 | Requirements and project planning | In progress |
-| 2 | Repository and Spring Boot setup | Scaffold created |
-| 3 | Docker and SQL Server environment | Planned |
-| 4 | Database schema and migrations | Planned |
-| 5 | Core backend modules and REST APIs | Planned |
-| 6 | External biller integration | Planned |
-| 7 | Notifications and asynchronous processing | Planned |
-| 8 | Automated testing and reliability | Planned |
-| 9 | CI/CD and deployment preparation | Planned |
+These principles will guide the implementation and testing of the payment processing system.
 
 ---
 
 ## Development Workflow
 
-The project is maintained using Git and GitHub for version control and team collaboration.
+The project uses Git and GitHub for version control and team collaboration.
 
-The intended workflow includes:
+The intended development workflow is:
 
-1. Create a feature branch for each task.
-2. Implement changes within the relevant module.
-3. Run the available build and tests.
-4. Submit a Pull Request for review.
-5. Merge approved changes into the main branch.
+1. Create a dedicated feature branch.
+2. Implement the assigned changes.
+3. Run tests and code quality checks locally.
+4. Push the feature branch to GitHub.
+5. Open a Pull Request targeting `main`.
+6. Allow CI checks and code review to take place.
+7. Merge the approved Pull Request into `main`.
 
-GitHub Actions will be used to automate build and test checks as the CI pipeline is introduced.
+This workflow promotes collaboration, code review, and integration quality.
 
 ---
 
@@ -275,22 +446,6 @@ Project documentation is maintained in the `docs/` directory.
 
 ---
 
-## Learning & Engineering Principles
-
-PayLink is being developed with an emphasis on applying professional software engineering practices, including:
-
-- Object-Oriented Programming and SOLID principles.
-- Clean and maintainable code.
-- Separation of concerns.
-- Design patterns.
-- REST API design.
-- Database transaction management.
-- Automated testing.
-- Continuous Integration and Continuous Delivery.
-- Version control and collaborative development.
-
----
-
 ## Project Information
 
 | Attribute | Details |
@@ -302,14 +457,13 @@ PayLink is being developed with an emphasis on applying professional software en
 | Framework | Spring Boot |
 | Build Tool | Maven |
 | Database | Microsoft SQL Server |
-| Repository | [GitHub — PayLink](https://github.com/Mohaitham1/PayLink.git) |
+| Architecture | Modular Monolith / Hexagonal Architecture |
+| Repository | [GitHub — PayLink](https://github.com/Mohaitham1/PayLink) |
 | Current Status | Under Development |
 
 ---
 
 ## Official Documentation
-
-The following resources are useful for understanding the technologies used in this project:
 
 - [Java Documentation](https://docs.oracle.com/en/java/)
 - [Spring Boot Reference](https://docs.spring.io/spring-boot/reference/)
@@ -320,6 +474,7 @@ The following resources are useful for understanding the technologies used in th
 - [Flyway Documentation](https://documentation.red-gate.com/flyway)
 - [Docker Compose Documentation](https://docs.docker.com/compose/)
 - [GitHub Actions Documentation](https://docs.github.com/en/actions)
+- [Checkstyle Documentation](https://checkstyle.org/)
 
 ---
 

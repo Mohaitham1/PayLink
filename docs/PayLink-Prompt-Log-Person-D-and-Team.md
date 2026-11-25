@@ -92,19 +92,28 @@ Format: Markdown, template fields, with a table of sub-checks.
 ## Person B – Quality & DevOps Lead
 
 ### B-01
-- **Task:**
-- **Prompt:**
-- **AI Response Summary:**
-- **Verdict (Accepted / Fixed / Rejected):**
-- **Reason:**
+
+-**Task:** DevOps: Dockerfile and Docker Compose Configuration
+
+-**Prompt:** Role: DevOps engineer. Context: PayLink is a Spring Boot and Maven application using Microsoft SQL Server. Task: create a Dockerfile for the application and a Docker Compose configuration to run the application and database together. Constraints: configure the application to connect to SQL Server using the Compose service name, include the required environment variables and database health check, and explain the configuration.
+
+-**AI Response Summary:** Suggested a Dockerfile for the Spring Boot application and a Docker Compose setup containing the application and SQL Server, with environment configuration and database health checks.
+
+-**Verdict (Accepted / Fixed / Rejected):** Fixed
+
+-**Reason:** The initial configuration required adjustments to match the team's actual SQL Server setup and environment variables. The Compose configuration was subsequently validated, and the containers were started to verify the setup.
 
 ### B-02
-- **Task:**
-- **Prompt:**
-- **AI Response Summary:**
-- **Verdict (Accepted / Fixed / Rejected):**
-- **Reason:**
 
+-**Task:** Database Configuration: SQL Server and Flyway
+
+-**Prompt:** Role: Spring Boot backend engineer. Context: PayLink is a Spring Boot and Maven project, and the team has agreed to use Microsoft SQL Server as its database. Task: explain and configure the required dependencies and application properties for SQL Server connectivity and Flyway database migrations. Constraints: use SQL Server rather than PostgreSQL, explain the purpose of each dependency, and ensure the configuration works with the Docker Compose database service.
+
+-**AI Response Summary:** Provided the SQL Server JDBC driver and Flyway dependencies, together with the database connection configuration required by Spring Boot.
+
+-**Verdict (Accepted / Fixed / Rejected):** Fixed
+
+-**Reason:** Earlier guidance considered PostgreSQL, but the team had decided to use SQL Server. The database dependencies and connection configuration were corrected to follow the team's final technology decision.
 ---
 
 ## Person C – Architecture Lead

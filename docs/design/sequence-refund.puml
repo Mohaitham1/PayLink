@@ -1,0 +1,63 @@
+@startuml sequence-refund
+title PayLink - Sequence: refund a failed payment (ElectroCo example, 350.00 EGP + 2.50 fee = 352.50) autoscale true
+autonumber
+
+actor "Customer\n(Sara / App)" as Customer
+participant "RetryScheduler" as RetryScheduler
+participant "PaymentService" as PaymentService
+participant "Payment" as Payment
+participant "BillerAdapter\n(ElectroCoAdapter)" as BillerAdapter
+participant "Wallet\n(ledger + holds)" as Wallet
+participant "AuditLog" as AuditLog
+participant "PaymentEventPublisher" as Publisher
+participant "NotificationService" as NotificationService
+
+== A. Payment becomes Failed (two possible triggers) ==
+alt Trigger 1: payment is SentToBiller and the biller refuses (hard case #3, FR-12)
+  PaymentService -> Payment : billerRefused(reasonCode)\nSentToBiller -> Failed
+else Trigger 2: payment is Unknown and a re-query / reconciliation says REFUSED or "no such payment" (FR-13)
+  RetryScheduler -> PaymentService : RequeryPaymentCommand.execute()
+  PaymentService -> BillerAdapter : queryStatus(reference)
+  BillerAdapter --> PaymentService : BillerPaymentResult(REFUSED / NOT_FOUND)
+  PaymentService -> Payment : billerRefused(reasonCode)\nUnknown -> Failed
+  note right of PaymentService
+    Only here is it certain the biller
+    never received the money.
+    An Unknown payment is NEVER refunded
+    before this point.
+  end note
+end
+
+PaymentService -> Payment : save PaymentHistoryEntry\n(from = SentToBiller or Unknown, to = Failed, reason)
+
+== B. Release the hold (ONE database transaction, wallet row locked, FR-12) ==
+PaymentService -> Wallet : releaseHold(hold, paymentId)\n[DB transaction, wallet row locked]
+activate Wallet
+Wallet -> Wallet : check hold status is ACTIVE\n(a hold already RELEASED or CAPTURED -> reject, no second refund)
+Wallet -> Wallet : ledger: HELD -352.50 (HOLD_RELEASED, paymentId)
+Wallet -> Wallet : ledger: AVAILABLE +352.50 (HOLD_RELEASED, paymentId)
+Wallet -> Wallet : Hold ACTIVE -> RELEASED
+note right of Wallet
+  Full total (bill 350.00 + fee 2.50) is returned.
+  The fee was never credited to PAYLINK_FEE_INCOME
+  because the hold was never captured.
+end note
+Wallet --> PaymentService : HoldReleased(amount = 352.50)
+deactivate Wallet
+
+== C. Close the payment ==
+PaymentService -> Payment : holdReleased()\nFailed -> Refunded (final)
+PaymentService -> Payment : save PaymentHistoryEntry\n(Failed -> Refunded, reason)
+PaymentService -> AuditLog : write AuditLogEntry\n(who = SYSTEM, when, why = "biller refused / not found",\npaymentId, amount 352.50)
+
+== D. Notify (asynchronous, never blocks the refund, hard case #5) ==
+PaymentService -> Publisher : publish(PaymentEvent REFUNDED, paymentId, reasonCode)
+PaymentService --> Customer : (next status call) status = Refunded, 352.50 EGP back in wallet
+Publisher -> NotificationService : onPaymentEvent(REFUNDED)
+NotificationService -> NotificationService : create Notification (SMS + push) for the payer\nwith the clear reason and the refunded amount
+opt SMS provider is down
+  NotificationService -> NotificationService : retry up to 3 times,\nthen mark UNDELIVERED\n(the payment stays Refunded)
+end
+NotificationService --> Customer : "Payment failed: <reason>. 352.50 EGP was returned to your wallet."
+
+@enduml

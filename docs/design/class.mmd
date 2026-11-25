@@ -9,16 +9,17 @@ classDiagram
 direction TB
 
 %% Money = BigDecimal (exact decimal, scale 2, HALF_UP), never float.
-%% Pattern hierarchies (State, Strategy, Chain, Adapter, Observer, Command) are in class-patterns.mmd.
+%% Pattern hierarchies (PaymentState + one class per state, concrete FeeStrategy, FraudRule chain, concrete BillerAdapters + Factory, Observer, Command) are in class-patterns.mmd.
 %% Colours = modules:  blue Accounts and Wallet | green Biller Catalog | orange Payment Processing
 %%                     purple Fees and Commissions | red Fraud Checks | teal Biller Integration
-%%                     yellow Notifications | grey Reconciliation
+%%                     yellow Notifications | grey Reconciliation | slate Audit (cross-cutting)
 
 class Customer {
   <<Accounts>>
   UUID id
   String fullName
   String phoneNumber
+  String credentialHash
   VerificationLevel verificationLevel
   AccountStatus status
   Instant blockedUntil
@@ -28,6 +29,7 @@ class Agent {
   UUID id
   String name
   String terminalId
+  String credentialHash
 }
 class Wallet {
   <<Accounts>>
@@ -35,6 +37,9 @@ class Wallet {
   WalletType type
   availableBalance() Money
   heldBalance() Money
+  placeHold(Payment, Money) Hold
+  captureHold(Hold)
+  releaseHold(Hold)
 }
 class LedgerEntry {
   <<Accounts>>
@@ -81,28 +86,48 @@ class Payment {
   <<Payments>>
   UUID id
   String reference
-  String idempotencyKey
+  String billerReference
+  Map inputValues
   Money billAmount
   Money feeAmount
   Money totalAmount
   PaymentStatus status
   String reasonCode
   Instant createdAt
+  fundsHeld()
+  reject(reasonCode)
+  sentToBiller()
+  billerConfirmed()
+  billerRefused(reasonCode)
+  timedOut()
+  holdReleased()
 }
 class PaymentHistoryEntry {
   <<Payments>>
+  UUID id
   PaymentStatus fromStatus
   PaymentStatus toStatus
   String reason
   Instant occurredAt
+}
+class IdempotencyRecord {
+  <<Payments>>
+  String idempotencyKey
+  String requestHash
+  Instant createdAt
 }
 
 class FeeStrategy {
   <<Fees - interface>>
   calculate(Money, Instant) Money
 }
+class FeeCalculator {
+  <<Fees>>
+  quote(BillerService, Money, Instant) FeeQuote
+}
 class Promotion {
   <<Fees>>
+  UUID id
   LocalDate startDate
   LocalDate endDate
 }
@@ -123,14 +148,20 @@ class BillerAdapter {
   inquire(request) BillInquiryResult
   pay(request) BillerPaymentResult
   queryStatus(reference) BillerPaymentResult
+  parseCallback(rawBody) BillerCallback
+  readSettlement(file) SettlementLine
+  submitBatch(payments) BatchReceipt
 }
 
 class Notification {
   <<Notify>>
   UUID id
   NotificationChannelType channel
+  String templateCode
+  String reasonCode
   NotificationStatus status
   int retryCount
+  Instant createdAt
 }
 
 class SettlementFile {
@@ -147,29 +178,52 @@ class SettlementLine {
 }
 class ReconciliationDifference {
   <<Recon>>
+  UUID id
   DifferenceType type
   ReviewStatus reviewStatus
+  String note
+}
+
+class AuditLogEntry {
+  <<Audit>>
+  UUID id
+  String actor
+  String action
+  String entityType
+  UUID entityId
+  Money amount
+  String reason
+  Instant createdAt
 }
 
 Customer "1" --> "1" Wallet : owns
 Agent "1" --> "1" Wallet : owns
+Biller "1" --> "0..1" Wallet : payable account
 Wallet "1" *-- "0..*" LedgerEntry : balance = sum of
 Wallet "1" --> "0..*" Hold : reserves
-Hold "0..1" -- "1" Payment : money for
+Payment "1" --> "0..1" Hold : money reserved
+LedgerEntry "0..*" --> "0..1" Payment : for
+LedgerEntry "0..*" --> "0..1" Hold : caused by
 
 Payment "0..*" --> "1" Customer : payer
 Payment "0..*" --> "0..1" Agent : at terminal of
 Payment "0..*" --> "1" BillerService : pays
 Payment "1" *-- "1..*" PaymentHistoryEntry : history
-Commission "0..*" --> "1" Payment : from
+IdempotencyRecord "0..1" --> "1" Payment : returns original
+Commission "0..1" --> "1" Payment : from
 Commission "0..*" --> "1" Agent : earned by
+Notification "0..*" --> "1" Customer : recipient
 Notification "0..*" --> "0..1" Payment : about
 FraudRule ..> Payment : checks
+FraudRule ..> Customer : may set blockedUntil
+AuditLogEntry ..> Payment : records actions on
 
 Biller "1" --> "1..*" BillerService : offers
 Biller "1" --> "1" BillerAdapter : spoken through
 BillerService "1" *-- "1..*" RequiredInputField
 BillerService "1" --> "1" FeeStrategy : fee rule
+FeeCalculator ..> FeeStrategy : uses
+FeeCalculator ..> Promotion : checks first
 Promotion "0..*" --> "1" Biller : applies to
 
 SettlementFile "0..*" --> "1" Biller : from
@@ -177,9 +231,13 @@ SettlementFile "1" *-- "0..*" SettlementLine
 SettlementFile "1" --> "0..*" ReconciliationDifference : report finds
 ReconciliationDifference "0..*" --> "0..1" Payment : flags
 
-note for Wallet "No stored balance (FR-5): available = SUM of AVAILABLE entries, held = SUM of HELD entries"
-note for Payment "Status: Initiated, FundsHeld, SentToBiller, Completed, Failed, Unknown, Rejected, Refunded"
-note for Hold "Status: ACTIVE, CAPTURED, RELEASED. Rejected payments never get a hold"
+note for Wallet "No stored balance (FR-5):<br>available = SUM of AVAILABLE entries<br>held = SUM of HELD entries<br>WalletType: CUSTOMER, AGENT,<br>BILLER_PAYABLE, PAYLINK_FEE_INCOME<br>(system wallets have no owner)"
+note for LedgerEntry "EntryType: TOP_UP, HOLD_PLACED,<br>HOLD_CAPTURED, HOLD_RELEASED,<br>FEE_INCOME, COMMISSION,<br>BILLER_PAYABLE<br>Bucket: AVAILABLE or HELD"
+note for Payment "Status: Initiated, FundsHeld,<br>SentToBiller, Completed, Failed,<br>Unknown, Rejected, Refunded<br>Methods delegate to PaymentState<br>(class-patterns.mmd),<br>illegal transitions throw"
+note for Hold "Status: ACTIVE, CAPTURED, RELEASED<br>Amount = totalAmount (bill + fee)<br>Rejected payments never get a hold"
+note for IdempotencyRecord "Unique key constraint<br>same key + different requestHash<br>is rejected"
+note for Customer "AccountStatus: ACTIVE or BLOCKED<br>(support). blockedUntil =<br>velocity block (10 min)"
+note for BillerAdapter "Optional methods throw<br>UnsupportedOperation:<br>parseCallback (TopUpNet),<br>submitBatch (NetCo),<br>NetCo has no live inquiry"
 
 style Customer fill:#dbeafe,stroke:#2563eb,color:#111
 style Agent fill:#dbeafe,stroke:#2563eb,color:#111
@@ -191,7 +249,9 @@ style BillerService fill:#dcfce7,stroke:#16a34a,color:#111
 style RequiredInputField fill:#dcfce7,stroke:#16a34a,color:#111
 style Payment fill:#ffedd5,stroke:#ea580c,color:#111
 style PaymentHistoryEntry fill:#ffedd5,stroke:#ea580c,color:#111
+style IdempotencyRecord fill:#ffedd5,stroke:#ea580c,color:#111
 style FeeStrategy fill:#f3e8ff,stroke:#9333ea,color:#111
+style FeeCalculator fill:#f3e8ff,stroke:#9333ea,color:#111
 style Promotion fill:#f3e8ff,stroke:#9333ea,color:#111
 style Commission fill:#f3e8ff,stroke:#9333ea,color:#111
 style FraudRule fill:#fee2e2,stroke:#dc2626,color:#111
@@ -200,3 +260,4 @@ style Notification fill:#fef9c3,stroke:#ca8a04,color:#111
 style SettlementFile fill:#e5e7eb,stroke:#6b7280,color:#111
 style SettlementLine fill:#e5e7eb,stroke:#6b7280,color:#111
 style ReconciliationDifference fill:#e5e7eb,stroke:#6b7280,color:#111
+style AuditLogEntry fill:#e2e8f0,stroke:#475569,color:#111

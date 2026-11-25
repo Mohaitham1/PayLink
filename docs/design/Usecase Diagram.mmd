@@ -1,0 +1,105 @@
+---
+config:
+  theme: redux-color
+---
+usecase-beta
+    direction LR
+
+    actor Customer("Customer")
+    actor Agent("Agent")
+    actor Admin("Admin")
+    actor Support("Support Employee")
+    actor System("System (timers and events)")
+    actor Biller("Biller(ElectroCo, AquaCo, TopUpNet, NetCo)")
+    actor SMS("SMS Provider")
+
+    systemBoundary PL("PayLink Backend")
+        Register("Register (FR-1)")
+        Balance("View wallet balance (FR-3)")
+        History("View transaction history (FR-3)")
+        TopUp("Top up wallet by simulated card (FR-4)")
+        CashTopUp("Cash top-up for customer (FR-4)")
+        Browse("Browse billers and required fields (FR-7)")
+        Inquiry("Run bill inquiry (FR-8)")
+        Pay("Pay a bill (FR-9, FR-11)")
+        AgentPay("Pay on behalf of customer (FR-17)")
+        ReqRefund("Request refund of completed payment (FR-27)")
+
+        Upgrade("Upgrade customer to verified (FR-2)")
+        AddBiller("Add biller or service (FR-6)")
+        EditBiller("Edit or disable biller or service (FR-6)")
+        Config("Edit fee and limit values (FR-24)")
+        Totals("View daily totals (FR-28)")
+
+        Search("Search payment and view history (FR-20)")
+        Block("Block / unblock account (FR-21)")
+        Review("Review reconciliation differences (FR-26)")
+        Approve("Approve or reject refund (FR-27)")
+
+        Requery("Re-query Unknown payments (FR-13)")
+        Callback("Receive asynchronous callback (FR-14)")
+        Recon("Run nightly reconciliation (FR-26)")
+        RetryNotify("Retry failed notifications (FR-23)")
+
+        Idem("Check idempotency key (FR-10)")
+        Fraud("Check limits and fraud rules (FR-18, FR-19)")
+        Fee("Calculate fee and commission (FR-16)")
+        Hold("Hold funds (FR-12)")
+        Send("Send payment to biller (FR-15)")
+        Notify("Send SMS and push notification (FR-22)")
+        Ledger("Record ledger entries and compute balances (FR-5)")
+        Audit("Write audit record (FR-25)")
+    end
+
+    Customer --> Register
+    Customer --> Balance
+    Customer --> History
+    Customer --> TopUp
+    Customer --> Browse
+    Customer --> Inquiry
+    Customer --> Pay
+    Customer --> ReqRefund
+
+    Agent --> AgentPay
+    Agent --> CashTopUp
+
+    Admin --> Upgrade
+    Admin --> AddBiller
+    Admin --> EditBiller
+    Admin --> Config
+    Admin --> Totals
+
+    Support --> Search
+    Support --> Block
+    Support --> Review
+    Support --> Approve
+
+    System --> Requery
+    System --> Recon
+    System --> RetryNotify
+
+    AgentPay --|> Pay
+
+    Pay ..>: include Idem
+    Pay ..>: include Fraud
+    Pay ..>: include Fee
+    Pay ..>: include Hold
+    Pay ..>: include Send
+    Pay ..>: include Notify
+    Inquiry ..>: include Fee
+    Hold ..>: include Ledger
+    TopUp ..>: include Ledger
+    CashTopUp ..>: include Ledger
+    Approve ..>: include Ledger
+    Ledger ..>: include Audit
+
+    Send --> Biller
+    Inquiry --> Biller
+    Requery --> Biller
+    Callback --> Biller
+    Recon --> Biller
+    Notify --> SMS
+    RetryNotify --> SMS
+
+    note for Audit "Admin and support actions (FR-2, 6, 21, 24, 27) also write an audit record"
+    note for Pay "Follows only the payment life cycle (FR-11)"

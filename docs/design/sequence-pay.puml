@@ -1,0 +1,167 @@
+@startuml sequence-pay
+title PayLink - Sequence: pay a bill (ElectroCo example, 350.00 EGP + 2.50 fee)
+
+skinparam shadowing false
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 220
+autonumber
+
+actor "Customer\n(Sara / App)" as App
+participant "API\n(PaymentController)" as API
+participant "PaymentService" as PS
+participant "IdempotencyRecord" as Idem
+participant "Payment" as Pay
+participant "FraudChain" as Fraud
+participant "FeeCalculator\n(FeeStrategy)" as Fee
+participant "Wallet\n(ledger + holds)" as Wallet
+participant "BillerAdapter\n(ElectroCoAdapter)" as Adapter
+participant "ElectroCo\n(external biller)" as Biller
+participant "PaymentEventPublisher" as Bus
+participant "NotificationService" as Notif
+participant "RetryScheduler" as Retry
+
+' ===================================================================
+== A. Login, limits and bill inquiry (FR-8) ==
+
+App -> API : POST /bills/inquiry\n{serviceId, meterNumber}\n+ auth token
+API -> API : authenticate caller, load Customer\n(status, verificationLevel = BASIC)
+API -> PS : inquire(customer, service, billInput)
+PS -> Adapter : inquire(BillInquiryRequest)\n(adapter chosen by BillerAdapterFactory)
+Adapter -> Biller : bill inquiry for meter number
+Biller --> Adapter : amount due = 350.00
+Adapter --> PS : BillInquiryResult(amountDue = 350.00)
+PS -> Fee : quote(service, 350.00, now)
+Fee --> PS : FeeQuote(fee = 2.50, total = 352.50)
+PS --> API : bill 350.00, fee 2.50, total 352.50
+API --> App : 200 OK (amount, fee, total)
+
+' ===================================================================
+== B. Pay (FR-9 .. FR-12) ==
+
+App -> API : POST /payments\nIdempotency-Key: K1\n{serviceId, meterNumber, amount = 350.00}
+API -> PS : pay(customer, command, K1)
+
+PS -> Idem : findByKey(K1)
+alt key K1 already used (duplicate request, hard case #1)
+    Idem --> PS : existing record -> Payment P1
+    PS --> API : return the ORIGINAL result of P1\n(no second charge)
+    API --> App : 200 OK (same result)
+else new key
+    Idem --> PS : not found
+    PS -> Fee : quote(service, 350.00, now)\n(server recomputes, never trusts client fee)
+    Fee --> PS : fee 2.50, total 352.50
+    PS -> Pay : create(reference = PL-..., status = Initiated)
+    PS -> Idem : save(K1 -> payment)
+
+    ' ---------------- fraud checks
+    PS -> Fraud : check(PaymentContext)\nchain: BlockedAccount -> AmountRange ->\nDailyLimit -> Velocity
+    alt a rule fails (FR-18, FR-19)
+        Fraud --> PS : FraudDecision(passed = false,\nreasonCode e.g. DAILY_LIMIT_EXCEEDED)
+        PS -> Pay : reject(reasonCode)\nInitiated -> Rejected
+        PS --> API : rejected + clear reason
+        API --> App : 422 Unprocessable (reasonCode, message)
+    else all rules pass
+        Fraud --> PS : FraudDecision(passed = true)
+
+        ' ---------------- hold the money
+        PS -> Wallet : placeHold(payment, 352.50)\n[DB transaction, wallet row locked]
+        alt available balance < 352.50 (hard case #4)
+            Wallet --> PS : InsufficientFunds
+            PS -> Pay : reject(INSUFFICIENT_FUNDS)\nInitiated -> Rejected
+            PS --> API : rejected
+            API --> App : 422 (INSUFFICIENT_FUNDS)
+        else enough funds
+            Wallet -> Wallet : ledger: AVAILABLE -352.50 (HOLD_PLACED)\nledger: HELD +352.50 (HOLD_PLACED)\ncreate Hold(ACTIVE, 352.50)
+            Wallet --> PS : Hold created
+            PS -> Pay : fundsHeld()\nInitiated -> FundsHeld
+            PS -> Pay : sentToBiller()\nFundsHeld -> SentToBiller\n(saved BEFORE the biller call)
+
+            ' ---------------- call the biller (outside the DB transaction)
+            PS -> Adapter : pay(BillerPaymentRequest(reference, 350.00))\ntimeout = 10 s
+            Adapter -> Biller : payment request with unique reference
+
+            alt Biller confirms - CONFIRMED (happy path)
+                Biller --> Adapter : paid
+                Adapter --> PS : BillerPaymentResult(CONFIRMED, billerReference)
+                PS -> Pay : billerConfirmed()\nSentToBiller -> Completed
+                PS -> Wallet : captureHold(hold)\n[one DB transaction]
+                Wallet -> Wallet : ledger: HELD -352.50 (HOLD_CAPTURED)\nledger: BILLER_PAYABLE wallet +350.00\nledger: PAYLINK_FEE_INCOME wallet +2.50\nHold -> CAPTURED
+                opt payment made at an agent terminal (FR-17)
+                    PS -> Wallet : credit commission = 40% x 2.50 = 1.00\nfee-income wallet -1.00, agent wallet +1.00\n(Commission -> CREDITED)
+                end
+                PS -> PS : write AuditLogEntry for every money movement\n(who, when, why)
+                PS -> Bus : publish(PaymentEvent COMPLETED)
+                Bus -> Notif : onPaymentEvent(COMPLETED)
+                Notif -> Notif : create SMS + push receipt (async)\nif SMS provider is down: retry 3 times,\nthen mark UNDELIVERED (hard case #5)\nthe payment stays Completed
+                PS --> API : Completed (receipt)
+                API --> App : 200 OK (status = Completed, reference)
+
+            else Biller refuses - REFUSED (hard case #3, FR-12)
+                Biller --> Adapter : refused (error code)
+                Adapter --> PS : BillerPaymentResult(REFUSED, errorCode)\n(mapped to PayLink reason code)
+                PS -> Pay : billerRefused(reasonCode)\nSentToBiller -> Failed
+                PS -> Bus : publish(PaymentEvent FAILED)
+                Bus -> Notif : SMS with clear reason
+                note over PS, Wallet
+                  Failed -> hold released -> Refunded
+                  is detailed in sequence-refund.puml
+                end note
+                PS --> API : Failed (reason)
+                API --> App : 200 OK (status = Failed, reason)
+
+            else Biller accepted, will call back later - ACCEPTED_PENDING (TopUpNet, FR-14)
+                Biller --> Adapter : accepted
+                Adapter --> PS : BillerPaymentResult(ACCEPTED_PENDING)
+                note over PS, Pay
+                  Payment stays SentToBiller, hold stays ACTIVE.
+                  A later callback "success" or "failed" completes / fails it.
+                  A duplicate callback is ignored and logged (hard case #6).
+                end note
+                PS --> API : processing
+                API --> App : 202 Accepted (status = SentToBiller)
+
+            else No answer within 10 s - TIMED_OUT (hard case #2, FR-13)
+                Adapter --> PS : BillerPaymentResult(TIMED_OUT)
+                PS -> Pay : timedOut()\nSentToBiller -> Unknown
+                note right of Wallet
+                  Hold stays ACTIVE.
+                  NO automatic refund while Unknown.
+                end note
+                PS -> Retry : schedule(RequeryPaymentCommand, 1 min)\nthen 5 min, then 15 min
+                PS --> API : processing
+                API --> App : 202 Accepted\n"Your payment is being processed"
+
+                ' ---------------- later: re-query
+                == Later: re-query of the Unknown payment (up to 3 attempts) ==
+                loop attempt 1..3 (after 1, 5 and 15 minutes)
+                    Retry -> PS : RequeryPaymentCommand.execute()
+                    PS -> Adapter : queryStatus(reference)
+                    Adapter -> Biller : status of reference
+                    alt biller answers CONFIRMED
+                        Biller --> Adapter : paid
+                        Adapter --> PS : CONFIRMED
+                        PS -> Pay : billerConfirmed()\nUnknown -> Completed
+                        PS -> Wallet : captureHold + fee income (+ commission)
+                        PS -> Bus : publish(COMPLETED) -> SMS + push
+                    else biller answers REFUSED / "no such payment"
+                        Biller --> Adapter : refused / not found
+                        Adapter --> PS : REFUSED
+                        PS -> Pay : billerRefused(reasonCode)\nUnknown -> Failed
+                        note over PS, Wallet : then refund flow, see sequence-refund.puml
+                    else still no answer
+                        Adapter --> PS : TIMED_OUT
+                        PS -> Retry : schedule next attempt
+                    end
+                end
+                note over PS, Pay
+                  After the 3rd attempt the payment stays Unknown
+                  and waits for the nightly reconciliation
+                  (settlement file) to settle it.
+                end note
+            end
+        end
+    end
+end
+
+@enduml

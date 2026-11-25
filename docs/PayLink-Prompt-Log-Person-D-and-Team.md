@@ -58,18 +58,34 @@ AI helped review the database design by checking whether the entities and relati
 ## Person A – Requirements & Product Lead
 
 ### A-01
-- **Task:**
+- **Task:** Requirements: user stories FR-1 to FR-7
+- **Tool:** Claude sonnet 5.5
 - **Prompt:**
-- **AI Response Summary:**
-- **Verdict (Accepted / Fixed / Rejected):**
-- **Reason:**
+Role: product analyst writing testable stories.
+Context: FR-1 to FR-7 with priorities from the brief and the story template.
+Task: one or more story per FR using the template (ID, source FR, priority, module, story, acceptance criteria, notes).
+Constraints: Given/When/Then with concrete values; at least one success and one failure or edge case per story; priority exactly as in the FR table; no invented features.
+Format: one Markdown file, stories-A.md.
+
+- **AI Response Summary:** 11 stories for FR-1 to FR-7: FR-3, FR-4, FR-5 and FR-6 were each split into two stories with a letter (for example US-03a and US-03b), with acceptance criteria, a summary table, a table explaining each split and the conventions used.
+
+- **Verdict (Accepted / Fixed / Rejected):** Accepted, with checks. 
+- **Reason:** Priorities match the FR table (FR-2 is Should, the others Must), all 7 FRs are covered, and the example numbers were recalculated (for example 1,000.00 - 352.50 = 647.50 and 500.00 - 52.50 = 447.50).
 
 ### A-02
-- **Task:**
+- **Task:** Requirements: NFRs Correctness and Auditability
+- **Tool:** Claude sonnet 5.5
 - **Prompt:**
-- **AI Response Summary:**
-- **Verdict (Accepted / Fixed / Rejected):**
-- **Reason:**
+Role: quality engineer.
+Context: brief section 3.3 quality targets (zero double charges and negative balances; 100% of movements audited), hard cases 1, 4, 6, decisions AMB-5 to AMB-9 and AMB-25.
+Task: write NFR-01 Correctness and NFR-02 Auditability with the NFR template.
+Constraints: each needs a number, a named test or tool, an exact scenario, where it runs and an exact pass condition; no words like "fast" or "reliable".
+Format: Markdown, template fields, with a table of sub-checks.
+
+- **AI Response Summary:** Two NFRs with 6 correctness checks (C1 to C6) and 6 auditability checks (A1 to A6), each with a numeric target and a measurement method.
+
+- **Verdict (Accepted / Fixed / Rejected):** Fixed
+- **Reason:** The first scenario for simultaneous spending used 50 payments from one wallet, which would also trigger the velocity rule (more than 5 payments in 60 seconds) and distort the result. The scenario now sets the velocity rule high in the test configuration. The expected numbers were recalculated: 19 x 52.50 = 997.50 fits in 1,000.00, while 20 x 52.50 = 1,050.00 does not.
 
 ---
 

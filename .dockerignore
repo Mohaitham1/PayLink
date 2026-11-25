@@ -1,0 +1,13 @@
+
+.git
+.github
+.idea
+.vscode
+target
+*.iml
+*.log
+
+# Never send local secrets into Docker builds
+.env
+.env.*
+!.env.example

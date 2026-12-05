@@ -2,7 +2,10 @@ package com.paylink.accounts.domain.model;
 
 import java.util.UUID;
 
-public record Wallet(
-        UUID id,
-        WalletType walletType
-) {}
+/**
+ * Domain model of a wallet.
+ *
+ * @param id the wallet identifier
+ * @param walletType the type of the wallet
+ */
+public record Wallet(UUID id, WalletType walletType) {}

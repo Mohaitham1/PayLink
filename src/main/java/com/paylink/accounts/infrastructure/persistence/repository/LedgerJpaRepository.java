@@ -7,20 +7,18 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface LedgerJpaRepository
-        extends JpaRepository<LedgerEntryEntity, UUID> {
+/** Spring Data repository for ledger entries. */
+public interface LedgerJpaRepository extends JpaRepository<LedgerEntryEntity, UUID> {
 
-    @Query(
-            value = """
-                    SELECT COALESCE(SUM(amount), 0)
-                    FROM LEDGER_ENTRIES
-                    WHERE wallet_id = :walletId
-                      AND bucket = :bucket
-                    """,
-            nativeQuery = true
-    )
-    BigDecimal sumAmountByWalletIdAndBucket(
-            @Param("walletId") UUID walletId,
-            @Param("bucket") String bucket
-    );
+  @Query(
+      value =
+          """
+          SELECT COALESCE(SUM(amount), 0)
+          FROM LEDGER_ENTRIES
+          WHERE wallet_id = :walletId
+            AND bucket = :bucket
+          """,
+      nativeQuery = true)
+  BigDecimal sumAmountByWalletIdAndBucket(
+      @Param("walletId") UUID walletId, @Param("bucket") String bucket);
 }

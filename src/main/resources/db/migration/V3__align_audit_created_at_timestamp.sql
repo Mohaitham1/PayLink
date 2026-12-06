@@ -10,8 +10,23 @@ BEGIN
 END;
 GO
 
-ALTER TABLE dbo.AUDIT_LOG_ENTRIES
-DROP CONSTRAINT [DF__AUDIT_LOG__creat__0EF836A4];
+DECLARE @constraintName NVARCHAR(128);
+
+SELECT @constraintName = dc.name
+FROM sys.default_constraints dc
+INNER JOIN sys.columns c
+    ON c.object_id = dc.parent_object_id
+    AND c.column_id = dc.parent_column_id
+WHERE dc.parent_object_id = OBJECT_ID(N'dbo.AUDIT_LOG_ENTRIES')
+  AND c.name = N'created_at';
+
+IF @constraintName IS NOT NULL
+BEGIN
+    EXEC(
+        N'ALTER TABLE dbo.AUDIT_LOG_ENTRIES DROP CONSTRAINT '
+        + QUOTENAME(@constraintName)
+    );
+END;
 GO
 
 ALTER TABLE dbo.AUDIT_LOG_ENTRIES

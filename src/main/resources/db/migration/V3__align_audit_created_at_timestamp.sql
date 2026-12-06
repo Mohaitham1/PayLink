@@ -22,10 +22,13 @@ WHERE dc.parent_object_id = OBJECT_ID(N'dbo.AUDIT_LOG_ENTRIES')
 
 IF @constraintName IS NOT NULL
 BEGIN
-    EXEC(
+    DECLARE @sql NVARCHAR(MAX);
+
+    SET @sql =
         N'ALTER TABLE dbo.AUDIT_LOG_ENTRIES DROP CONSTRAINT '
-        + QUOTENAME(@constraintName)
-    );
+        + QUOTENAME(@constraintName);
+
+    EXEC sp_executesql @sql;
 END;
 GO
 

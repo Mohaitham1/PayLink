@@ -1,0 +1,22 @@
+# ADR-002: Flyway Migrations and Single-Module Table Ownership
+
+- Status: Accepted (baseline database workflow)
+- Date: 2026-12-06
+- Decision owners: Project team
+
+## Context
+
+Parallel development can create conflicting schema changes, duplicate migrations, and accidental edits to another module's tables.
+
+## Decision
+
+Flyway SQL migrations are the only schema-change mechanism. Migration versions are globally sequential and reserved by the Integration Lead. Every table has exactly one owning module as recorded in `docs/design/database-ownership.md`. Hibernate remains `ddl-auto=validate`.
+
+`V1__initial_schema.sql` is the baseline and must not be edited after it has been applied to a teammate's database. Future schema changes use new migrations.
+
+## Consequences
+
+- A module owner changes only tables they own.
+- Cross-module schema changes require affected-owner review.
+- Every migration is tested against a clean database before merge.
+- Teammates must reserve migration numbers before implementing schema work.

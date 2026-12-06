@@ -1,4 +1,3 @@
-
 name: PayLink CI
 
 on:
@@ -10,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    name: Build, test, and check style
+    name: Build, test, style, and coverage
     runs-on: ubuntu-latest
 
     steps:
@@ -27,5 +26,61 @@ jobs:
       - name: Make Maven Wrapper executable
         run: chmod +x mvnw
 
-      - name: Verify project
-        run: ./mvnw -B verify
+      - name: Verify project and generate coverage
+        run: ./mvnw -B clean verify
+
+      - name: Upload JaCoCo coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paylink-jacoco-report
+          path: target/site/jacoco/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Create CI-only environment
+        run: |
+          cat > .env <<EOF
+          ACCEPT_EULA=Y
+          MSSQL_PID=Developer
+          MSSQL_SA_PASSWORD=PayLink_CI_SA_2026!Strong
+          DB_NAME=PayLinkDb
+          DB_USERNAME=paylink_app
+          DB_PASSWORD=PayLink_CI_App_2026!Strong
+          APP_ENCRYPTION_KEY=$(openssl rand -base64 32)
+          JWT_SECRET=$(openssl rand -base64 48)
+          RABBITMQ_DEFAULT_USER=paylink
+          RABBITMQ_DEFAULT_PASS=PayLink_CI_Rabbit_2026!Strong
+          EOF
+
+      - name: Build and start Docker Compose stack
+        run: docker compose up --build -d
+
+      - name: Verify deployed health endpoint
+        run: |
+          for attempt in $(seq 1 90); do
+            if curl --fail --silent http://localhost:8080/health \
+              && curl --fail --silent http://localhost:8080/v3/api-docs >/dev/null; then
+              echo "Health and OpenAPI endpoints are responding."
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose ps
+          docker compose logs --no-color
+          exit 1
+
+      - name: Verify RabbitMQ broker
+        run: |
+          for attempt in $(seq 1 30); do
+            if docker compose exec -T rabbitmq rabbitmq-diagnostics -q ping; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs --no-color rabbitmq
+          exit 1
+
+      - name: Stop Docker Compose stack
+        if: always()
+        run: docker compose down -v

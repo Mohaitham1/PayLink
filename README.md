@@ -45,14 +45,14 @@ The system is designed around a modular backend architecture, emphasizing:
 
 | Module | Responsibility |
 |---|---|
-| Accounts & Wallet | User accounts, wallet management, and balance operations |
-| Biller Catalog | Management and discovery of available billers and services |
-| Payment Processing | Payment initiation, execution, and transaction lifecycle management |
-| Biller Integration | Communication with external biller services |
-| Fees & Commissions | Calculation and management of transaction fees |
-| Notifications | Delivery of payment-related notifications |
-
-Additional capabilities, including fraud checks and reconciliation, may be incorporated as the project evolves.
+| Accounts & Wallet | Customer/agent accounts, wallets, ledger, balances, holds, and refunds |
+| Biller Catalog | Management and discovery of billers, services, and required input fields |
+| Biller Integration | Communication with external biller providers and callback handling |
+| Payment Processing | Payment initiation, idempotency, and transaction lifecycle |
+| Fees & Commissions | Fee strategies, promotions, and agent commissions |
+| Fraud | Fraud rules, velocity checks, and account blocks |
+| Notifications | SMS/push delivery and retry handling |
+| Reconciliation | Settlement ingestion, matching, and discrepancy reporting |
 
 ---
 
@@ -71,9 +71,11 @@ Additional capabilities, including fraud checks and reconciliation, may be incor
 | Flyway | Database schema versioning and migrations |
 | Spring Validation | Request and data validation |
 | Spring Boot Actuator | Application monitoring capabilities |
+| Springdoc OpenAPI | OpenAPI 3 specification and Swagger UI |
 | JUnit / Spring Boot Test | Automated testing |
 | Docker | Application containerization |
 | Docker Compose | Multi-container application orchestration |
+| RabbitMQ / Spring AMQP | Asynchronous module events |
 | GitHub Actions | Continuous integration |
 | Checkstyle | Java code style validation |
 
@@ -111,13 +113,15 @@ PayLink/
 ├── docs/
 │   ├── adr/                       # Architecture Decision Records
 │   ├── design/                    # Architecture and design diagrams
-│   └── requirements/              # Functional and non-functional requirements
+│   ├── requirements/              # Functional and non-functional requirements
+│   └── team/                      # Onboarding, contracts, ownership, deployment, and event rules
 │
 ├── src/
 │   ├── main/
 │   │   ├── java/
 │   │   │   └── com/paylink/
 │   │   │       ├── health/        # Application health endpoint
+│   │   │       ├── shared/        # API, exceptions, security, and shared audit infrastructure
 │   │   │       └── PaylinkApplication.java
 │   │   │
 │   │   └── resources/
@@ -132,14 +136,16 @@ PayLink/
 ├── .env.example                   # Environment variable template
 ├── .gitignore
 ├── Dockerfile                     # Application container image
-├── docker-compose.yml             # Application and database services
+├── docker/
+│   └── sql/init.sql               # Creates the app database login
+├── docker-compose.yml             # App, SQL Server, and RabbitMQ services
 ├── mvnw
 ├── mvnw.cmd
 ├── pom.xml
 └── README.md
 ```
 
-As development progresses, the Java source structure will be expanded into dedicated application, domain, and infrastructure components.
+Each business module follows the existing `api`, `application`, `domain`, and `infrastructure` package boundaries. The Wallet Balance implementation is the reference vertical slice; see `docs/team/START_HERE.md` before creating new packages.
 
 ---
 
@@ -176,7 +182,7 @@ cd PayLink
 
 ## Running with Docker Compose
 
-Docker Compose runs the PayLink Spring Boot application and Microsoft SQL Server together.
+Docker Compose runs the PayLink Spring Boot application, Microsoft SQL Server, and RabbitMQ together.
 
 ### Step 1 — Configure Environment Variables
 
@@ -194,9 +200,23 @@ Copy-Item .env.example .env
 cp .env.example .env
 ```
 
-Open `.env` and replace the placeholder passwords with your own strong passwords.
+Open `.env` and replace the placeholder passwords with your own strong passwords. Also replace `APP_ENCRYPTION_KEY` with a Base64-encoded 32-byte key and `JWT_SECRET` with a unique random secret of at least 32 bytes.
 
-The environment file contains the configuration required by the database and application.
+**PowerShell key generation (run locally; do not paste generated values into Git):**
+
+```powershell
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+$encryptionKey = [Convert]::ToBase64String($bytes)
+
+$jwtBytes = New-Object byte[] 48
+[System.Security.Cryptography.RandomNumberGenerator]::Fill($jwtBytes)
+$jwtSecret = [Convert]::ToBase64String($jwtBytes)
+```
+
+Copy `$encryptionKey` into `APP_ENCRYPTION_KEY` and `$jwtSecret` into `JWT_SECRET` in `.env`.
+
+The `db-init` Compose service creates `PayLinkDb` and the restricted `paylink_app` login before the application starts. Do not manually create the database or login.
 
 **Important:** Never commit `.env` or expose database credentials. The `.env.example` file is safe to share because it contains placeholders.
 
@@ -209,9 +229,11 @@ docker compose up --build -d
 This command:
 
 1. Builds the PayLink application Docker image.
-2. Starts the SQL Server database container.
-3. Starts the Spring Boot application container.
-4. Connects the application to the database through the Docker Compose network.
+2. Starts SQL Server and RabbitMQ.
+3. Waits for SQL Server to pass its health check.
+4. Runs `db-init` to create the application database and login.
+5. Starts the Spring Boot application after database initialization.
+6. Connects the application to SQL Server and RabbitMQ through the Docker Compose network.
 
 The application waits for the database health check before starting.
 
@@ -224,6 +246,7 @@ docker compose ps
 Check that:
 
 - The database container reports `healthy`.
+- The RabbitMQ container reports `healthy`.
 - The application container is running.
 
 ### Step 4 — Access the Application
@@ -282,6 +305,13 @@ PayLink currently provides a basic application health endpoint.
 | Success Status | HTTP 200 |
 | Response | `{"status":"UP"}` |
 
+## API Documentation
+
+RabbitMQ AMQP is available at `localhost:5672` and its management UI at `http://localhost:15672` (credentials are in the local `.env`).
+
+The OpenAPI document is available at `http://localhost:8080/v3/api-docs`, and Swagger UI is available at `http://localhost:8080/swagger-ui.html`. Each module owner must document their endpoints, request/response DTOs, validation, and security requirements.
+
+
 Example request:
 
 ```http
@@ -326,11 +356,7 @@ The Maven verification lifecycle includes:
 
 ### Current Automated Test
 
-The project currently includes a Spring MVC test that verifies:
-
-- The `/health` endpoint responds successfully.
-- The HTTP status is `200 OK`.
-- The response contains the expected application status.
+The project currently includes Spring MVC and audit-service unit tests. GitHub Actions runs Maven verification, generates a JaCoCo report, and performs a Docker Compose smoke test against the health and OpenAPI endpoints. The required domain-logic coverage target is greater than 70%; module owners must add tests as their business logic is implemented and review the uploaded CI coverage report.
 
 ### Code Style
 
@@ -364,9 +390,12 @@ The pipeline performs the following steps:
 1. Checks out the repository.
 2. Sets up Temurin JDK 25.
 3. Configures Maven dependency caching.
-4. Executes the Maven verification lifecycle.
-5. Runs automated tests.
-6. Validates Java code style using Checkstyle.
+4. Executes `clean verify` (compilation, tests, Checkstyle, and JaCoCo report).
+5. Uploads the JaCoCo HTML report as a build artifact.
+6. Creates temporary CI-only credentials.
+7. Builds and starts the Docker Compose stack (SQL Server, RabbitMQ, and PayLink).
+8. Verifies `/health`, `/v3/api-docs`, and RabbitMQ health.
+9. Removes the temporary containers and volumes.
 
 The goal is to ensure that changes are verified before they are integrated into the main branch.
 
@@ -388,7 +417,11 @@ The current setup includes:
 - Environment-based database configuration.
 - JDBC connectivity between Spring Boot and SQL Server.
 - Flyway integration for database migrations.
-- Persistent database storage through a Docker volume.
+- One-time `db-init` service to create the application database and restricted login.
+- RabbitMQ for asynchronous module events.
+- Persistent SQL Server and RabbitMQ storage through Docker volumes.
+
+`V1__initial_schema.sql` is the baseline; `V2__add_audit_metadata.sql` extends audit records. The next available migration number is V3, reserved by Person 4 (Integration Lead).
 
 Database schema changes will be managed through versioned SQL migration scripts located in:
 
@@ -441,6 +474,7 @@ Project documentation is maintained in the `docs/` directory.
 | Directory | Contents |
 |---|---|
 | `docs/requirements/` | Functional and non-functional requirements |
+| `docs/team/` | Team onboarding, API contracts, integration rules, and requirement ownership |
 | `docs/design/` | Architecture diagrams and design documentation |
 | `docs/adr/` | Architecture Decision Records |
 

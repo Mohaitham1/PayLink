@@ -172,3 +172,21 @@
 - [ ] At least 2 entries genuinely show an incorrect or incomplete first AI answer and the improved prompt used to fix it.
 - [ ] Each entry has an honest verdict and reason.
 - [ ] The team has checked that all summaries match the actual AI responses.
+
+
+---
+
+## Phase 2 – Shared Repository Preparation
+
+### C-01 – Phase 2 shared repository readiness
+
+- **Task:** Inspect the pre-team PayLink repository and prepare cross-cutting foundations that are not owned by one module.
+- **Tool:** ChatGPT (GPT-6)
+- **Prompt:**
+
+  > Inspect the supplied PayLink project ZIP against the Phase 2 Student Brief, Phase 1 requirements/ambiguity decisions, and the four-person team allocation. Preserve the existing modular-monolith structure and working code. Implement shared foundations that prevent integration conflicts, document ownership for requirements not explicitly assigned, and prepare CI/local deployment checks. Do not implement another teammate's allocated business module or invent unresolved business contracts.
+
+- **AI Response Summary:** Added team onboarding, API contract, integration, ownership, deployment, rollback, and GitHub workflow documentation. Chose Person 4 as Integration Lead because Person 4 already coordinates the shared Compose file; chose Person 1 to track final report/demo and prompt-log completeness because of the existing Design & Documentation responsibility. Added a reusable transactional audit persistence service and unit tests, extended audit metadata with a new Flyway migration, added immutable audit records, aligned shared roles to the four Phase 1 roles, standardized interceptor/request-validation errors, added OpenAPI UI support, selected RabbitMQ/Spring AMQP for the required event-bus foundation, documented event contracts, corrected SQL Server application-login initialization in Compose, added a deployment-comparison template, and expanded CI to publish coverage and smoke-test the containerized app and broker.
+- **Verdict:** Pending full Java 25 and Docker CI verification.
+- **Reason:** The working environment used for this preparation only has Java 21 and could not download Maven 3.10.1, while the project requires Java 25. Static XML/YAML checks passed, but the full Maven and Docker checks must be confirmed by GitHub Actions on the repository.
+- **Suggestions intentionally not implemented:** Customer/agent registration, login/refresh endpoint, wallet mutations, payment processing, biller adapters, fraud rules, notifications, and reconciliation business logic remain with the teammates named in the allocation. The agent-login identifier conflict (Phase 1 phone login vs `AGENTS.terminal_id`) is documented for an explicit team decision rather than silently guessed.

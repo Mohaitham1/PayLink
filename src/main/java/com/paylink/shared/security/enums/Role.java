@@ -1,8 +1,9 @@
 package com.paylink.shared.security.enums;
 
-/** Roles that a user can have. */
+/** Roles that can authenticate to PayLink. */
 public enum Role {
   CUSTOMER,
   AGENT,
-  BILLER
+  SUPPORT,
+  ADMIN
 }

@@ -2,14 +2,20 @@ package com.paylink.shared.exception;
 
 import com.paylink.shared.api.ApiErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
 import java.time.Instant;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -32,6 +38,43 @@ public class GlobalExceptionHandler {
     HttpStatus status = exception.getStatus();
 
     return buildResponse(status, exception.getMessage(), request);
+  }
+
+  /**
+   * Handles bean-validation failures in request bodies.
+   *
+   * @param exception the validation exception
+   * @param request the current request
+   * @return a bad-request response with field-level messages
+   */
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  public ResponseEntity<ApiErrorResponse> handleInvalidRequest(
+      MethodArgumentNotValidException exception, HttpServletRequest request) {
+    String message =
+        exception.getBindingResult().getFieldErrors().stream()
+            .map(error -> error.getField() + ": " + error.getDefaultMessage())
+            .distinct()
+            .collect(Collectors.joining("; "));
+
+    return buildResponse(HttpStatus.BAD_REQUEST, message, request);
+  }
+
+  /**
+   * Handles malformed JSON, invalid parameter types, and constraint violations.
+   *
+   * @param exception the request exception
+   * @param request the current request
+   * @return a bad-request response
+   */
+  @ExceptionHandler({
+    HttpMessageNotReadableException.class,
+    MethodArgumentTypeMismatchException.class,
+    MissingServletRequestParameterException.class,
+    ConstraintViolationException.class
+  })
+  public ResponseEntity<ApiErrorResponse> handleBadRequest(
+      Exception exception, HttpServletRequest request) {
+    return buildResponse(HttpStatus.BAD_REQUEST, "Invalid request", request);
   }
 
   /**

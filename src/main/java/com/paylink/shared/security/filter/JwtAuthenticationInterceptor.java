@@ -31,15 +31,14 @@ public class JwtAuthenticationInterceptor implements HandlerInterceptor {
   }
 
   @Override
-  public boolean preHandle(
-      HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+  public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
+      throws Exception {
     if (!(handler instanceof HandlerMethod handlerMethod)) {
       return true;
     }
 
     AuthorizedRole authorizedRole =
-        AnnotatedElementUtils.findMergedAnnotation(
-            handlerMethod.getMethod(), AuthorizedRole.class);
+        AnnotatedElementUtils.findMergedAnnotation(handlerMethod.getMethod(), AuthorizedRole.class);
 
     if (authorizedRole == null) {
       authorizedRole =
@@ -49,8 +48,7 @@ public class JwtAuthenticationInterceptor implements HandlerInterceptor {
 
     boolean requiresAuthentication =
         authorizedRole != null
-            || AnnotatedElementUtils.hasAnnotation(
-                handlerMethod.getMethod(), Authenticated.class)
+            || AnnotatedElementUtils.hasAnnotation(handlerMethod.getMethod(), Authenticated.class)
             || AnnotatedElementUtils.hasAnnotation(
                 handlerMethod.getBeanType(), Authenticated.class);
 
@@ -61,8 +59,7 @@ public class JwtAuthenticationInterceptor implements HandlerInterceptor {
     String authorization = request.getHeader("Authorization");
 
     if (authorization == null || !authorization.startsWith("Bearer ")) {
-      writeError(
-          response, request, HttpStatus.UNAUTHORIZED, "A valid access token is required");
+      writeError(response, request, HttpStatus.UNAUTHORIZED, "A valid access token is required");
       return false;
     }
 
@@ -71,8 +68,7 @@ public class JwtAuthenticationInterceptor implements HandlerInterceptor {
       Claims claims = tokenService.verifyToken(token);
 
       if (!"ACCESS".equals(claims.get("type", String.class))) {
-        writeError(
-            response, request, HttpStatus.UNAUTHORIZED, "A valid access token is required");
+        writeError(response, request, HttpStatus.UNAUTHORIZED, "A valid access token is required");
         return false;
       }
 
@@ -85,27 +81,20 @@ public class JwtAuthenticationInterceptor implements HandlerInterceptor {
 
       if (authorizedRole != null && !Arrays.asList(authorizedRole.value()).contains(userRole)) {
         writeError(
-            response,
-            request,
-            HttpStatus.FORBIDDEN,
-            "You are not allowed to access this resource");
+            response, request, HttpStatus.FORBIDDEN, "You are not allowed to access this resource");
         return false;
       }
 
       return true;
 
     } catch (Exception exception) {
-      writeError(
-          response, request, HttpStatus.UNAUTHORIZED, "A valid access token is required");
+      writeError(response, request, HttpStatus.UNAUTHORIZED, "A valid access token is required");
       return false;
     }
   }
 
   private void writeError(
-      HttpServletResponse response,
-      HttpServletRequest request,
-      HttpStatus status,
-      String message)
+      HttpServletResponse response, HttpServletRequest request, HttpStatus status, String message)
       throws Exception {
     response.setStatus(status.value());
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);

@@ -1,4 +1,3 @@
-
 package com.paylink.shared.audit.entity;
 
 import jakarta.persistence.Column;

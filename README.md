@@ -356,11 +356,11 @@ The Maven verification lifecycle includes:
 
 ### Current Automated Test
 
-The project currently includes Spring MVC and audit-service unit tests. GitHub Actions runs Maven verification, generates a JaCoCo report, and performs a Docker Compose smoke test against the health and OpenAPI endpoints. The required domain-logic coverage target is greater than 70%; module owners must add tests as their business logic is implemented and review the uploaded CI coverage report.
+The project includes unit tests for account registration and login, wallet and ledger operations, Hard Case 4, fee strategies, commission calculation, money precision, and audit validation. GitHub Actions also runs an authenticated API/SQL Server integration flow that registers a customer, tops up a wallet, races two holds against the same balance, checks the resulting balance, and captures the successful hold. JaCoCo enforces a minimum 70% line coverage across the Accounts/Wallet and Fees/Commissions business-logic packages plus Money and Audit services.
 
 ### Code Style
 
-PayLink uses Checkstyle with Google Java Style rules to maintain consistent Java formatting and coding conventions.
+PayLink uses Checkstyle to validate Java imports, declarations, and common correctness/style rules.
 
 Style violations are checked during Maven verification and can cause the build to fail.
 
@@ -395,7 +395,8 @@ The pipeline performs the following steps:
 6. Creates temporary CI-only credentials.
 7. Builds and starts the Docker Compose stack (SQL Server, RabbitMQ, and PayLink).
 8. Verifies `/health`, `/v3/api-docs`, and RabbitMQ health.
-9. Removes the temporary containers and volumes.
+9. Runs authenticated API/SQL Server integration checks, including Hard Case 4.
+10. Removes the temporary containers and volumes.
 
 The goal is to ensure that changes are verified before they are integrated into the main branch.
 

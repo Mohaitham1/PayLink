@@ -84,7 +84,7 @@ We are building the **backend** that makes this safe: wallets and ledger, biller
 
 ## 4. User stories
 
-**Numbering:** story **US-nn** covers requirement **FR-nn**. When one FR holds two different goals it is split into two stories with a letter: **US-03a** and **US-03b**. Two FRs may have been merged (FR-22 and FR-23 are combined because they describe one  
+**Numbering:** story **US-nn** covers requirement **FR-nn**. When one FR holds two different goals it is split into two stories with a letter: **US-03a** and **US-03b**. Two FRs may have been merged (FR-22 and FR-23 are combined because they describe one
 related customer-facing capability). Priorities are copied from the brief's FR table. Assumptions point to the decisions in (AMB-n).
 
 ---

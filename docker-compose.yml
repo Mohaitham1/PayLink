@@ -1,3 +1,4 @@
+
 services:
   db:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -23,6 +24,8 @@ services:
       start_period: 60s
     restart: unless-stopped
 
+
+
   db-init:
     image: mcr.microsoft.com/mssql/server:2022-latest
     depends_on:
@@ -41,18 +44,14 @@ services:
         set -eu;
         SQLCMD=/opt/mssql-tools18/bin/sqlcmd;
         DB_PASSWORD_SQL=$$(printf '%s' "$${DB_PASSWORD}" | sed "s/'/''/g");
-        for attempt in $$(seq 1 30); do
-          if $$SQLCMD -S db -U sa -C -b -Q "SELECT 1" >/dev/null 2>&1; then
-            break;
-          fi;
-          sleep 2;
-        done;
         $$SQLCMD -S db -U sa -C -b
         -v DB_NAME="$${DB_NAME}"
         DB_USERNAME="$${DB_USERNAME}"
         DB_PASSWORD="$${DB_PASSWORD_SQL}"
         -i /init.sql
     restart: "no"
+
+
 
   rabbitmq:
     image: rabbitmq:4-management
@@ -93,6 +92,8 @@ services:
     depends_on:
       db-init:
         condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

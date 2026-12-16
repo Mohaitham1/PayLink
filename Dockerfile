@@ -26,7 +26,15 @@ FROM eclipse-temurin:25-jre
 
 WORKDIR /app
 
-COPY --from=build /workspace/target/paylink-0.0.1-SNAPSHOT.jar app.jar
+# Create a dedicated non-root user
+RUN groupadd --system --gid 1001 appgroup \
+    && useradd --system --uid 1001 --gid 1001 --no-log-init appuser
+
+# Copy the application JAR and assign ownership
+COPY --from=build --chown=1001:1001 /workspace/target/paylink-0.0.1-SNAPSHOT.jar app.jar
+
+# Run the application without root privileges
+USER 1001:1001
 
 EXPOSE 8080
 

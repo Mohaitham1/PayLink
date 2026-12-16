@@ -79,8 +79,7 @@ public class AuditLogService {
   }
 
   private String normalizeReason(String actor, String reason) {
-    boolean manualPrivilegedAction =
-        actor.endsWith("|ADMIN") || actor.endsWith("|SUPPORT");
+    boolean manualPrivilegedAction = actor.endsWith("|ADMIN") || actor.endsWith("|SUPPORT");
 
     if (manualPrivilegedAction) {
       return requireText(reason, "reason", 1000);

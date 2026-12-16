@@ -1,4 +1,3 @@
-
 package com.paylink.shared.audit.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,8 +43,7 @@ class AuditLogServiceTest {
         "Top up reference",
         null);
 
-    ArgumentCaptor<AuditLogEntryEntity> captor =
-        ArgumentCaptor.forClass(AuditLogEntryEntity.class);
+    ArgumentCaptor<AuditLogEntryEntity> captor = ArgumentCaptor.forClass(AuditLogEntryEntity.class);
     verify(auditLogRepository).save(captor.capture());
 
     AuditLogEntryEntity saved = captor.getValue();
@@ -83,8 +81,7 @@ class AuditLogServiceTest {
     assertThrows(
         IllegalArgumentException.class,
         () ->
-            auditLogService.record(
-                " ", "ACTION", "WALLET", null, null, "REASON_CODE", null, null));
+            auditLogService.record(" ", "ACTION", "WALLET", null, null, "REASON_CODE", null, null));
 
     verify(auditLogRepository, never()).save(any(AuditLogEntryEntity.class));
   }

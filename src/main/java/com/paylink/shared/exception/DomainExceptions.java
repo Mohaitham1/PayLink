@@ -99,16 +99,14 @@ public final class DomainExceptions {
 
   /** Exception that results in a 422 Unprocessable Entity response. */
   public static class UnprocessableRequestException extends ApplicationException {
-    @SuppressWarnings("deprecation")
     public UnprocessableRequestException(String message, Throwable cause) {
-      super(message, HttpStatus.UNPROCESSABLE_ENTITY, cause);
+        super(message, HttpStatus.valueOf(422), cause);
     }
 
     public UnprocessableRequestException(String message) {
-      this(message, null);
+        this(message, null);
     }
   }
-
   /** Exception that results in a 503 Service Unavailable response. */
   public static class ServiceUnavailableRequestException extends ApplicationException {
     public ServiceUnavailableRequestException(String message, Throwable cause) {

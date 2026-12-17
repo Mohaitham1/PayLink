@@ -305,6 +305,13 @@ PayLink currently provides a basic application health endpoint.
 | Success Status | HTTP 200 |
 | Response | `{"status":"UP"}` |
 
+## Mock billers
+
+`docker compose up --build -d` also starts `mock-billers` (ElectroCo 9101, AquaCo 9102,
+TopUpNet 9103). Change their behaviour at runtime, for example:
+`curl -X POST "http://localhost:9101/control?mode=slow"`. Details: `mock-billers/README.md`
+and `docs/design/biller-mock-contract.md`.
+
 ## API Documentation
 
 RabbitMQ AMQP is available at `localhost:5672` and its management UI at `http://localhost:15672` (credentials are in the local `.env`).

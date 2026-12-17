@@ -22,6 +22,26 @@ This document establishes conventions, not undocumented business decisions. Exac
 - `TokenService` creates access and refresh tokens. The interceptor currently accepts **ACCESS** tokens only. A refresh endpoint and refresh-token rotation/revocation policy still need an explicit owner and implementation.
 - Do not put passwords or raw tokens in logs or audit reasons.
 
+## Biller Catalog and Biller Integration
+
+| Endpoint | Role | Purpose |
+|---|---|---|
+| GET /api/v1/billers | any authenticated | Active billers, services, amount rules, input fields |
+| GET /api/v1/admin/billers | ADMIN | All billers including disabled |
+| POST /api/v1/admin/billers | ADMIN | Create biller (code must match an adapter) |
+| PUT /api/v1/admin/billers/{billerId} | ADMIN | Edit / disable (active=false) |
+| POST /api/v1/admin/billers/{billerId}/services | ADMIN | Add service + input fields |
+| PUT /api/v1/admin/services/{serviceId} | ADMIN | Edit / disable service |
+
+Public Java contracts for Payment Processing:
+- `BillerCatalogService.getPayableService(serviceId)` (404 SERVICE_NOT_FOUND,
+  422 BILLER_DISABLED / SERVICE_DISABLED) and `validateInputValues(details, values)`.
+- `BillerAdapterFactory.getAdapter(code)` -> `BillerAdapter` (`inquire`, `pay`,
+  `queryStatus`, `parseCallback`). `pay` never throws for biller problems.
+- `BillerCallbackService.handle(code, secretHeader, rawBody)` -> NEW / DUPLICATE / CONFLICT.
+- `PaymentRetryService`: `scheduleRequeries`, `findDueRetries`, `markExecuted`, `cancelPending`.
+- Inquiry failure throws `BillerUnavailableException` (503); unknown meter = 404 BILL_NOT_FOUND.
+
 ### Phase 1 role matrix
 
 | Role | Intended capabilities |

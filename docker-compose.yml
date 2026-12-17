@@ -78,7 +78,7 @@ services:
       context: ./mock-billers
     container_name: paylink-mock-billers
     environment:
-      BILLER_CALLBACK_SECRET: ${BILLER_CALLBACK_SECRET:-dev-callback-secret}
+      TOPUPNET_CALLBACK_SECRET: ${TOPUPNET_CALLBACK_SECRET:-dev-callback-secret}
       ELECTROCO_SIGNING_SECRET: ${ELECTROCO_SIGNING_SECRET:-dev-electroco-secret}
     ports:
       - "9101:9101"
@@ -108,8 +108,8 @@ services:
       ELECTROCO_BASE_URL: http://mock-billers:9101
       AQUACO_BASE_URL: http://mock-billers:9102
       TOPUPNET_BASE_URL: http://mock-billers:9103
-      TOPUPNET_CALLBACK_URL: http://app:8080/api/v1/billers/topupnet/callback
-      BILLER_CALLBACK_SECRET: ${BILLER_CALLBACK_SECRET:-dev-callback-secret}
+      TOPUPNET_CALLBACK_URL: http://app:8080/api/v1/payments/callbacks/biller
+      TOPUPNET_CALLBACK_SECRET: ${TOPUPNET_CALLBACK_SECRET:-dev-callback-secret}
       ELECTROCO_SIGNING_SECRET: ${ELECTROCO_SIGNING_SECRET:-dev-electroco-secret}
     depends_on:
       db-init:

@@ -28,7 +28,9 @@ import javax.crypto.spec.SecretKeySpec;
  */
 public final class MockBillers {
 
-  private static final String CALLBACK_SECRET = env("BILLER_CALLBACK_SECRET", "dev-callback-secret");
+  private static final String CALLBACK_SECRET = 
+    env("TOPUPNET_CALLBACK_SECRET", "dev-callback-secret");
+  private static final String BILLER_ID = "b1000000-0000-0000-0000-000000000003";
   private static final String SIGNING_SECRET = env("ELECTROCO_SIGNING_SECRET", "dev-electroco-secret");
   private static final Map<String, String> MODES =
       new ConcurrentHashMap<>(Map.of("electroco", "normal", "aquaco", "normal", "topupnet", "normal"));
@@ -236,8 +238,9 @@ public final class MockBillers {
       }
       String status = mode.equals("fail") ? "FAILED" : "SUCCESS";
       STATE.put("topupnet:" + reference, status);
-      String payload = "{\"reference\":\"" + reference + "\",\"status\":\"" + status
-          + "\",\"errorCode\":\"" + (status.equals("FAILED") ? "OPERATOR_REJECTED" : "") + "\"}";
+      String payload = "{\"billerId\":\"" + BILLER_ID + "\",\"callbackReference\":\"CB-"
+          + reference + "\",\"paymentReference\":\"" + reference + "\",\"result\":\"" + status
+          + "\",\"providerReference\":\"TN-" + reference + "\"}";
       sendCallback(callbackUrl, payload);
       if (mode.equals("duplicate")) {
         sendCallback(callbackUrl, payload);
@@ -249,7 +252,7 @@ public final class MockBillers {
 
   private static void sendCallback(String url, String payload) throws Exception {
     HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-        .header("Content-Type", "application/json")
+        .header("X-Biller-Secret", CALLBACK_SECRET)
         .header("X-Callback-Secret", CALLBACK_SECRET)
         .POST(HttpRequest.BodyPublishers.ofString(payload))
         .build();

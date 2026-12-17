@@ -96,4 +96,27 @@ public final class DomainExceptions {
       this("TooManyRequest");
     }
   }
+
+  /** Exception that results in a 422 Unprocessable Entity response. */
+  public static class UnprocessableRequestException extends ApplicationException {
+    @SuppressWarnings("deprecation")
+    public UnprocessableRequestException(String message, Throwable cause) {
+      super(message, HttpStatus.UNPROCESSABLE_ENTITY, cause);
+    }
+
+    public UnprocessableRequestException(String message) {
+      this(message, null);
+    }
+  }
+
+  /** Exception that results in a 503 Service Unavailable response. */
+  public static class ServiceUnavailableRequestException extends ApplicationException {
+    public ServiceUnavailableRequestException(String message, Throwable cause) {
+      super(message, HttpStatus.SERVICE_UNAVAILABLE, cause);
+    }
+
+    public ServiceUnavailableRequestException(String message) {
+      this(message, null);
+    }
+  }
 }

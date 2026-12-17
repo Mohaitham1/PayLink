@@ -1,4 +1,3 @@
-
 package com.paylink.accounts.api.controller;
 
 import com.paylink.accounts.api.dto.AccountDtos.HoldRequest;
@@ -14,6 +13,7 @@ import com.paylink.shared.security.annotation.Authenticated;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** REST controller for wallet operations. */
 @RestController
 @RequestMapping("/api/v1/accounts/wallets")
+@SecurityRequirement(name = "bearerAuth")
 public class WalletController {
 
   private final WalletService walletService;

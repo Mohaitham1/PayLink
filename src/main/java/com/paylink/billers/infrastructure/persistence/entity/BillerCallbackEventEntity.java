@@ -18,6 +18,9 @@ public class BillerCallbackEventEntity {
   @Column(name = "biller_id", nullable = false)
   private UUID billerId;
 
+  @Column(name = "payment_id")
+  private UUID paymentId;
+
   @Column(name = "callback_reference", nullable = false, length = 150)
   private String callbackReference;
 
@@ -33,11 +36,13 @@ public class BillerCallbackEventEntity {
   public BillerCallbackEventEntity(
       UUID id,
       UUID billerId,
+      UUID paymentId,
       String callbackReference,
       String payloadHash,
       String processingStatus) {
     this.id = id;
     this.billerId = billerId;
+    this.paymentId = paymentId;
     this.callbackReference = callbackReference;
     this.payloadHash = payloadHash;
     this.processingStatus = processingStatus;
@@ -51,7 +56,15 @@ public class BillerCallbackEventEntity {
     return callbackReference;
   }
 
+  public String getPayloadHash() {
+    return payloadHash;
+  }
+
   public String getProcessingStatus() {
     return processingStatus;
+  }
+
+  public void setProcessingStatus(String processingStatus) {
+    this.processingStatus = processingStatus;
   }
 }

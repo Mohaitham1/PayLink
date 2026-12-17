@@ -1,6 +1,7 @@
 package com.paylink.billers.infrastructure.persistence.repository;
 
 import com.paylink.billers.infrastructure.persistence.entity.BillerCallbackEventEntity;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -8,5 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface BillerCallbackEventJpaRepository
     extends JpaRepository<BillerCallbackEventEntity, UUID> {
 
-  boolean existsByBillerIdAndCallbackReference(UUID billerId, String callbackReference);
+  Optional<BillerCallbackEventEntity> findByBillerIdAndCallbackReference(
+      UUID billerId, String callbackReference);
 }

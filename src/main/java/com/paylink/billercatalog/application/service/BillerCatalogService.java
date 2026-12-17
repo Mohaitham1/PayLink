@@ -136,4 +136,23 @@ public class BillerCatalogService {
       }
     }
   }
+  
+  /**
+   * Returns the biller code of a service, even if the biller or service is disabled. Biller
+   * Integration uses it to choose the adapter of a payment that is already in progress.
+   *
+   * @param serviceId the service identifier
+   * @return the biller code (also the adapter key)
+   */
+  @Transactional(readOnly = true)
+  public String findBillerCodeByServiceId(UUID serviceId) {
+    BillerService service =
+        repository
+            .findServiceById(serviceId)
+            .orElseThrow(() -> new DomainExceptions.NotFoundRequestException("SERVICE_NOT_FOUND"));
+    return repository
+        .findBillerById(service.billerId())
+        .orElseThrow(() -> new DomainExceptions.NotFoundRequestException("BILLER_NOT_FOUND"))
+        .code();
+  }
 }

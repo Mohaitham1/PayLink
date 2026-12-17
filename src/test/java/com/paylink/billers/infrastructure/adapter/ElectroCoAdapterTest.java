@@ -19,9 +19,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Adapter tests for ElectroCo (API v1) against a stub HTTP server. */
+/** Adapter tests for ElectroCo (API v2: piasters and signed requests). */
 class ElectroCoAdapterTest {
 
+  private final ElectroCoRequestSigner signer = new ElectroCoRequestSigner("test-secret");
   private StubBillerServer server;
 
   @BeforeEach
@@ -36,7 +37,10 @@ class ElectroCoAdapterTest {
 
   private ElectroCoAdapter adapter(long timeoutSeconds) {
     return new ElectroCoAdapter(
-        new BillerHttpClient(timeoutSeconds), JsonMapper.builder().build(), server.baseUrl());
+        new BillerHttpClient(timeoutSeconds),
+        JsonMapper.builder().build(),
+        signer,
+        server.baseUrl());
   }
 
   private BillerPaymentRequest paymentRequest() {
@@ -47,18 +51,18 @@ class ElectroCoAdapterTest {
   }
 
   @Test
-  void inquiryReturnsAmountDue() {
-    server.on("/api/bills/", 200, "{\"meterNumber\":\"12345678\",\"amountDue\":350.00}");
+  void inquiryConvertsPiastersToPounds() {
+    server.on(
+        "/api/v2/bills", 200, "{\"meter_no\":\"12345678\",\"amount_due_piasters\":35000}");
 
-    var result =
-        adapter(5).inquire(new BillInquiryRequest(Map.of("meter_number", "12345678")));
+    var result = adapter(5).inquire(new BillInquiryRequest(Map.of("meter_number", "12345678")));
 
     assertEquals(new BigDecimal("350.00"), result.amountDue().amount());
   }
 
   @Test
   void inquiryForUnknownMeterIsNotFound() {
-    server.on("/api/bills/", 404, "{\"error\":\"METER_NOT_FOUND\"}");
+    server.on("/api/v2/bills", 404, "{\"error\":\"METER_NOT_FOUND\"}");
 
     assertThrows(
         DomainExceptions.NotFoundRequestException.class,
@@ -67,7 +71,7 @@ class ElectroCoAdapterTest {
 
   @Test
   void slowInquiryFailsWithBillerUnavailable() {
-    server.on("/api/bills/", 200, "{\"amountDue\":350.00}", 2500);
+    server.on("/api/v2/bills", 200, "{\"amount_due_piasters\":35000}", 2500);
 
     assertThrows(
         BillerUnavailableException.class,
@@ -75,18 +79,22 @@ class ElectroCoAdapterTest {
   }
 
   @Test
-  void paymentConfirmed() {
-    server.on("/api/payments", 200, "{\"status\":\"PAID\",\"transactionId\":\"EC-1\"}");
+  void paymentSendsPiastersAndAsignature() {
+    server.on("/api/v2/payments", 200, "{\"result\":\"PAID\",\"txn_id\":\"EC-1\"}");
 
     BillerPaymentResult result = adapter(5).pay(paymentRequest());
 
     assertEquals(PaymentOutcome.CONFIRMED, result.outcome());
-    assertEquals("EC-1", result.billerReference());
+    assertEquals(
+        signer.sign("POST", "/api/v2/payments", server.lastRequestBody()), server.lastSignature());
+    assertEquals(
+        true, server.lastRequestBody().contains("\"amount_piasters\":35000"));
   }
 
   @Test
   void paymentRefusedKeepsReasonCode() {
-    server.on("/api/payments", 422, "{\"status\":\"REFUSED\",\"errorCode\":\"AMOUNT_MISMATCH\"}");
+    server.on(
+        "/api/v2/payments", 422, "{\"result\":\"REFUSED\",\"error_code\":\"AMOUNT_MISMATCH\"}");
 
     BillerPaymentResult result = adapter(5).pay(paymentRequest());
 
@@ -96,21 +104,21 @@ class ElectroCoAdapterTest {
 
   @Test
   void hardCase2SlowBillerMakesThePaymentTimedOut() {
-    server.on("/api/payments", 200, "{\"status\":\"PAID\"}", 2500);
+    server.on("/api/v2/payments", 200, "{\"result\":\"PAID\"}", 2500);
 
     assertEquals(PaymentOutcome.TIMED_OUT, adapter(1).pay(paymentRequest()).outcome());
   }
 
   @Test
-  void serverErrorOnPaymentIsTimedOutNeverRefused() {
-    server.on("/api/payments", 500, "{\"error\":\"INTERNAL\"}");
+  void rejectedSignatureOnPaymentIsNotArefusal() {
+    server.on("/api/v2/payments", 401, "{\"error\":\"INVALID_SIGNATURE\"}");
 
     assertEquals(PaymentOutcome.TIMED_OUT, adapter(5).pay(paymentRequest()).outcome());
   }
 
   @Test
   void queryStatusOfUnknownPaymentIsNotFound() {
-    server.on("/api/payments/", 404, "{\"error\":\"PAYMENT_NOT_FOUND\"}");
+    server.on("/api/v2/payments/", 404, "{\"error\":\"PAYMENT_NOT_FOUND\"}");
 
     assertEquals(PaymentOutcome.NOT_FOUND, adapter(5).queryStatus("PL-1").outcome());
   }

@@ -20,7 +20,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Adapter for ElectroCo (electricity): REST and JSON, API v1. */
+/** Adapter for ElectroCo (electricity): REST and JSON, API v2 (piasters, signed requests). */
 @Component
 public class ElectroCoAdapter implements BillerAdapter {
 
@@ -29,15 +29,18 @@ public class ElectroCoAdapter implements BillerAdapter {
 
   private final BillerHttpClient http;
   private final JsonMapper jsonMapper;
+  private final ElectroCoRequestSigner signer;
   private final String baseUrl;
 
   /** Creates the adapter. */
   public ElectroCoAdapter(
       BillerHttpClient http,
       JsonMapper jsonMapper,
+      ElectroCoRequestSigner signer,
       @Value("${paylink.billers.electroco.base-url}") String baseUrl) {
     this.http = http;
     this.jsonMapper = jsonMapper;
+    this.signer = signer;
     this.baseUrl = baseUrl;
   }
 
@@ -49,9 +52,8 @@ public class ElectroCoAdapter implements BillerAdapter {
   @Override
   public BillInquiryResult inquire(BillInquiryRequest request) {
     String meter = requireInput(request.inputValues(), "meter_number");
-    HttpResult response =
-        http.get(
-            baseUrl + "/api/bills/" + URLEncoder.encode(meter, StandardCharsets.UTF_8), Map.of());
+    String path = "/api/v2/bills?meter_no=" + URLEncoder.encode(meter, StandardCharsets.UTF_8);
+    HttpResult response = http.get(baseUrl + path, signedHeaders("GET", path, ""));
 
     if (response.status() == 404) {
       throw new DomainExceptions.NotFoundRequestException("BILL_NOT_FOUND");
@@ -60,24 +62,22 @@ public class ElectroCoAdapter implements BillerAdapter {
       throw new BillerUnavailableException("ElectroCo answered " + response.status());
     }
     Map<?, ?> body = parse(response.body());
-    return new BillInquiryResult(Money.of(new BigDecimal(String.valueOf(body.get("amountDue")))));
+    long piasters = Long.parseLong(String.valueOf(body.get("amount_due_piasters")));
+    return new BillInquiryResult(Money.of(BigDecimal.valueOf(piasters, 2)));
   }
 
   @Override
   public BillerPaymentResult pay(BillerPaymentRequest request) {
     Map<String, Object> payload = new LinkedHashMap<>();
-    payload.put("reference", request.reference());
-    payload.put("meterNumber", requireInput(request.inputValues(), "meter_number"));
-    payload.put("amount", request.amount().amount());
+    payload.put("payment_ref", request.reference());
+    payload.put("meter_no", requireInput(request.inputValues(), "meter_number"));
+    payload.put("amount_piasters", request.amount().amount().movePointRight(2).longValueExact());
 
+    String path = "/api/v2/payments";
+    String body = jsonMapper.writeValueAsString(payload);
     try {
-      HttpResult response =
-          http.post(
-              baseUrl + "/api/payments",
-              "application/json",
-              jsonMapper.writeValueAsString(payload),
-              Map.of());
-      return toResult(response);
+      return toResult(
+          http.post(baseUrl + path, "application/json", body, signedHeaders("POST", path, body)));
     } catch (BillerUnavailableException exception) {
       return BillerPaymentResult.timedOut();
     }
@@ -85,14 +85,16 @@ public class ElectroCoAdapter implements BillerAdapter {
 
   @Override
   public BillerPaymentResult queryStatus(String reference) {
+    String path = "/api/v2/payments/" + URLEncoder.encode(reference, StandardCharsets.UTF_8);
     try {
-      return toResult(
-          http.get(
-              baseUrl + "/api/payments/" + URLEncoder.encode(reference, StandardCharsets.UTF_8),
-              Map.of()));
+      return toResult(http.get(baseUrl + path, signedHeaders("GET", path, "")));
     } catch (BillerUnavailableException exception) {
       return BillerPaymentResult.timedOut();
     }
+  }
+
+  private Map<String, String> signedHeaders(String method, String path, String body) {
+    return Map.of("X-Signature", signer.sign(method, path, body));
   }
 
   /** Anything that is not a clear PAID, REFUSED or 404 is treated as "no safe answer". */
@@ -100,19 +102,23 @@ public class ElectroCoAdapter implements BillerAdapter {
     if (response.status() == 404) {
       return BillerPaymentResult.notFound();
     }
-    if (response.status() >= 500) {
-      return BillerPaymentResult.timedOut();
+    if (response.status() >= 400) {
+      return response.status() == 422 ? refusal(response) : BillerPaymentResult.timedOut();
     }
     Map<?, ?> body = parse(response.body());
-    if ("PAID".equals(body.get("status"))) {
-      return BillerPaymentResult.confirmed(String.valueOf(body.get("transactionId")));
-    }
-    if ("REFUSED".equals(body.get("status"))) {
-      String code = String.valueOf(body.get("errorCode"));
-      return BillerPaymentResult.refused(
-          REASONS.getOrDefault(code, BillerContracts.BILLER_REFUSED));
+    if ("PAID".equals(body.get("result"))) {
+      return BillerPaymentResult.confirmed(String.valueOf(body.get("txn_id")));
     }
     return BillerPaymentResult.timedOut();
+  }
+
+  private BillerPaymentResult refusal(HttpResult response) {
+    Map<?, ?> body = parse(response.body());
+    if (!"REFUSED".equals(body.get("result"))) {
+      return BillerPaymentResult.timedOut();
+    }
+    String code = String.valueOf(body.get("error_code"));
+    return BillerPaymentResult.refused(REASONS.getOrDefault(code, BillerContracts.BILLER_REFUSED));
   }
 
   private Map<?, ?> parse(String body) {

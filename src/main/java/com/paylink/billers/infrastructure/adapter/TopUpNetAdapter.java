@@ -2,13 +2,11 @@ package com.paylink.billers.infrastructure.adapter;
 
 import com.paylink.billers.domain.exception.BillerUnavailableException;
 import com.paylink.billers.domain.model.BillerContracts;
-import com.paylink.billers.domain.model.BillerContracts.BillerCallback;
 import com.paylink.billers.domain.model.BillerContracts.BillerPaymentRequest;
 import com.paylink.billers.domain.model.BillerContracts.BillerPaymentResult;
 import com.paylink.billers.domain.port.BillerAdapter;
 import com.paylink.billers.infrastructure.http.BillerHttpClient;
 import com.paylink.billers.infrastructure.http.BillerHttpClient.HttpResult;
-import com.paylink.shared.exception.DomainExceptions;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
@@ -94,34 +92,6 @@ public class TopUpNetAdapter implements BillerAdapter {
       };
     } catch (BillerUnavailableException exception) {
       return BillerPaymentResult.timedOut();
-    }
-  }
-
-  @Override
-  public BillerCallback parseCallback(String rawBody) {
-    try {
-      Map<?, ?> body = jsonMapper.readValue(rawBody, Map.class);
-      String reference = String.valueOf(body.get("reference"));
-      String status = String.valueOf(body.get("status"));
-      Object error = body.get("errorCode");
-      String reason = error == null 
-          || String.valueOf(error).isBlank() ? null : String.valueOf(error);
-
-      if ("null".equals(reference) || reference.isBlank()) {
-        throw new DomainExceptions.BadRequestException("INVALID_CALLBACK");
-      }
-      if ("SUCCESS".equals(status)) {
-        return new BillerCallback(reference, true, null);
-      }
-      if ("FAILED".equals(status)) {
-        return new BillerCallback(
-            reference, false, reason == null ? BillerContracts.BILLER_REFUSED : reason);
-      }
-      throw new DomainExceptions.BadRequestException("INVALID_CALLBACK");
-    } catch (DomainExceptions.BadRequestException exception) {
-      throw exception;
-    } catch (RuntimeException exception) {
-      throw new DomainExceptions.BadRequestException("INVALID_CALLBACK", exception);
     }
   }
 

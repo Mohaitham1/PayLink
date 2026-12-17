@@ -1,12 +1,10 @@
 package com.paylink.billers.infrastructure.adapter;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.paylink.billers.domain.model.BillerContracts.BillInquiryRequest;
-import com.paylink.billers.domain.model.BillerContracts.BillerCallback;
 import com.paylink.billers.domain.model.BillerContracts.BillerPaymentRequest;
 import com.paylink.billers.domain.model.BillerContracts.BillerPaymentResult;
 import com.paylink.billers.domain.model.BillerContracts.PaymentOutcome;
@@ -87,30 +85,6 @@ class TopUpNetAdapterTest {
 
     assertEquals(PaymentOutcome.ACCEPTED_PENDING, adapter(5).queryStatus("PL-PENDING").outcome());
     assertEquals(PaymentOutcome.CONFIRMED, adapter(5).queryStatus("PL-OK").outcome());
-  }
-
-  @Test
-  void parsesSuccessAndFailedCallbacks() {
-    BillerCallback success =
-        adapter(5).parseCallback("{\"reference\":\"PL-1\",\"status\":\"SUCCESS\"}");
-    BillerCallback failed =
-        adapter(5)
-            .parseCallback(
-                "{\"reference\":\"PL-1\",\"status\":\"FAILED\",\"errorCode\":\"OPERATOR_REJECTED\"}"
-            );
-
-    assertTrue(success.success());
-    assertFalse(failed.success());
-    assertEquals("OPERATOR_REJECTED", failed.reasonCode());
-  }
-
-  @Test
-  void invalidCallbackIsRejected() {
-    assertThrows(
-        DomainExceptions.BadRequestException.class, () -> adapter(5).parseCallback("not json"));
-    assertThrows(
-        DomainExceptions.BadRequestException.class,
-        () -> adapter(5).parseCallback("{\"reference\":\"PL-1\",\"status\":\"MAYBE\"}"));
   }
 
   @Test

@@ -59,7 +59,4 @@ public final class BillerContracts {
       return new BillerPaymentResult(PaymentOutcome.NOT_FOUND, null, null);
     }
   }
-
-  /** Parsed asynchronous callback from a biller. */
-  public record BillerCallback(String paylinkReference, boolean success, String reasonCode) {}
 }

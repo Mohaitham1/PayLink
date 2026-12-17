@@ -2,7 +2,6 @@ package com.paylink.billers.domain.port;
 
 import com.paylink.billers.domain.model.BillerContracts.BillInquiryRequest;
 import com.paylink.billers.domain.model.BillerContracts.BillInquiryResult;
-import com.paylink.billers.domain.model.BillerContracts.BillerCallback;
 import com.paylink.billers.domain.model.BillerContracts.BillerPaymentRequest;
 import com.paylink.billers.domain.model.BillerContracts.BillerPaymentResult;
 import com.paylink.shared.exception.DomainExceptions;
@@ -24,11 +23,6 @@ public interface BillerAdapter {
 
   /** Asks the biller about a payment it may have received (used for Unknown payments). */
   BillerPaymentResult queryStatus(String reference);
-
-  /** Parses an asynchronous callback. Only billers with callbacks override this. */
-  default BillerCallback parseCallback(String rawBody) {
-    throw new DomainExceptions.BadRequestException("CALLBACK_NOT_SUPPORTED");
-  }
 
   /** Returns a required input value or fails with 400 INVALID_INPUT. */
   default String requireInput(Map<String, String> values, String name) {

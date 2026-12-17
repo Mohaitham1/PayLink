@@ -209,7 +209,7 @@ public class WalletService {
    * @param actor the authenticated actor
    * @return the created hold
    */
-  @Transactional
+  @Transactional(noRollbackFor = DomainExceptions.BadRequestException.class)
   public Hold placeHold(UUID walletId, UUID paymentId, BigDecimal amount, String actor) {
     if (paymentId == null) {
       throw new DomainExceptions.BadRequestException("paymentId must not be null");

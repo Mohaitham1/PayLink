@@ -35,7 +35,7 @@ class BillerAdapterFactoryTest {
   }
 
   @Test
-  void returnsTheAdapterForAKnownCodeIgnoringCase() {
+  void returnsTheAdapterForAknownCodeIgnoringCase() {
     BillerAdapter electro = adapter("ELECTROCO");
     BillerAdapterFactory factory = new BillerAdapterFactory(List.of(electro, adapter("AQUACO")));
 
@@ -52,7 +52,7 @@ class BillerAdapterFactoryTest {
   }
 
   @Test
-  void hardCase8NewBillerNeedsOnlyANewAdapter() {
+  void hardCase8NewBillerNeedsOnlyAnewAdapter() {
     BillerAdapter dummy = adapter("DUMMYCO");
 
     BillerAdapterFactory factory =

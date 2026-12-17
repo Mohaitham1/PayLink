@@ -171,7 +171,7 @@ class BillerAdminServiceTest {
   }
 
   @Test
-  void disablingAServiceWritesDisableAudit() {
+  void disablingAserviceWritesDisableAudit() {
     UUID serviceId = UUID.randomUUID();
     BillerService existing =
         new BillerService(

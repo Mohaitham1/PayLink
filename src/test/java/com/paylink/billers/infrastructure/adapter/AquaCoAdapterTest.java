@@ -68,7 +68,7 @@ class AquaCoAdapterTest {
   }
 
   @Test
-  void hardCase3RefusalIsMappedToAPayLinkReasonCode() {
+  void hardCase3RefusalIsMappedToApayLinkReasonCode() {
     server.on(
         "/aquaco/payment",
         200,

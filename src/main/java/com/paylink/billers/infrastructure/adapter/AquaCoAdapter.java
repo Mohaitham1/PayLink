@@ -86,7 +86,8 @@ public class AquaCoAdapter implements BillerAdapter {
   @Override
   public BillerPaymentResult queryStatus(String reference) {
     return call(
-        "/aquaco/status", "<StatusRequest><Reference>" + escape(reference) + "</Reference></StatusRequest>");
+        "/aquaco/status", "<StatusRequest><Reference>" 
+            + escape(reference) + "</Reference></StatusRequest>");
   }
 
   private BillerPaymentResult call(String path, String xml) {

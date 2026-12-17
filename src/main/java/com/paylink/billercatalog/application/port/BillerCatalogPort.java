@@ -12,6 +12,9 @@ public interface BillerCatalogPort {
    */
   BillerServiceDetails getService(UUID serviceId);
 
+  /**
+   * Defines BillerServiceDetails for the PayLink module.
+   */
   record BillerServiceDetails(
       UUID id,
       UUID billerId,

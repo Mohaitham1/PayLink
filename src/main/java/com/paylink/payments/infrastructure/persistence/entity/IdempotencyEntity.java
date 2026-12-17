@@ -5,10 +5,13 @@ import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import java.util.UUID;
 
+/**
+ * Defines IdempotencyEntity for the PayLink module.
+ */
 @Entity
 @Table(name = "IDEMPOTENCY_RECORDS")
 public class IdempotencyEntity {
@@ -30,6 +33,9 @@ public class IdempotencyEntity {
 
   protected IdempotencyEntity() {}
 
+  /**
+   * Executes the IdempotencyEntity operation.
+   */
   public IdempotencyEntity(
       IdempotencyId id, UUID paymentId, String hash, Instant created, Instant expires) {
     this.id = id;

@@ -67,6 +67,9 @@ public class PaymentTransactionService {
   private final JsonMapper json;
   private final JdbcTemplate jdbc;
 
+  /**
+   * Executes the PaymentTransactionService operation.
+   */
   public PaymentTransactionService(
       PaymentJpaRepository payments,
       PaymentHistoryJpaRepository history,
@@ -144,7 +147,7 @@ public class PaymentTransactionService {
           "Bill amount must be positive and have at most two decimal places");
     }
     validateInputs(service, request.inputValues());
-    String verificationLevel =
+    final String verificationLevel =
         walletPort.verifyOwnerAndGetVerificationLevel(request.walletId(), actorId, ownerType);
 
     Money billAmount = Money.of(request.billAmount());
@@ -285,12 +288,16 @@ public class PaymentTransactionService {
                   : providerResult.reasonCode(),
               "Biller outcome is unknown; funds remain held pending confirmation",
               "SYSTEM|PAYMENTS");
+      default -> throw new IllegalStateException("Unsupported provider outcome");
     }
     payment.touch();
     payments.save(payment);
     return toResponse(payment);
   }
 
+  /**
+   * Executes the processCallback operation.
+   */
   @Transactional
   public PaymentResponse processCallback(CallbackRequest callback) {
     PaymentEntity payment =
@@ -451,7 +458,7 @@ public class PaymentTransactionService {
       String reasonCode,
       String reason,
       String actor) {
-    PaymentStatus current = PaymentStatus.fromDatabaseValue(payment.getStatus());
+    final PaymentStatus current = PaymentStatus.fromDatabaseValue(payment.getStatus());
     stateMachine.transition(payment.getStatus(), next);
     payment.setStatus(next.databaseValue());
     payment.setReasonCode(reasonCode);
@@ -510,7 +517,8 @@ public class PaymentTransactionService {
     String resource = "PAYMENT_IDEMPOTENCY|" + ownerType + "|" + ownerId + "|" + key;
     Integer result =
         jdbc.queryForObject(
-            // SQL Server opens the JDBC transaction only on table access; the app lock needs it open.
+            // SQL Server opens the JDBC transaction only on table access.
+            // The app lock needs the transaction to be open.
             "SET NOCOUNT ON; DECLARE @open int; "
                 + "SELECT TOP (1) @open = 1 FROM dbo.IDEMPOTENCY_RECORDS WITH (NOLOCK); "
                 + "DECLARE @result int; "
@@ -576,6 +584,9 @@ public class PaymentTransactionService {
     }
   }
 
+  /**
+   * Defines PreparedPayment for the PayLink module.
+   */
   public record PreparedPayment(
       UUID paymentId,
       UUID billerServiceId,

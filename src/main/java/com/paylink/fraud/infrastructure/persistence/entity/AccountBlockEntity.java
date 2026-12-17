@@ -5,11 +5,14 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.Nationalized;
+import org.hibernate.type.SqlTypes;
 
+/**
+ * Defines AccountBlockEntity for the PayLink module.
+ */
 @Entity
 @Table(name = "ACCOUNT_BLOCKS")
 public class AccountBlockEntity {
@@ -51,6 +54,9 @@ public class AccountBlockEntity {
 
   protected AccountBlockEntity() {}
 
+  /**
+   * Executes the AccountBlockEntity operation.
+   */
   public AccountBlockEntity(
       UUID id,
       String accountType,
@@ -71,14 +77,37 @@ public class AccountBlockEntity {
     this.createdAt = createdAt;
   }
 
-  public UUID getId() { return id; }
-  public String getAccountType() { return accountType; }
-  public UUID getAccountId() { return accountId; }
-  public String getReasonCode() { return reasonCode; }
-  public String getReason() { return reason; }
-  public boolean isActive() { return active; }
-  public Instant getBlockedUntil() { return blockedUntil; }
+  public UUID getId() {
+    return id;
+  }
 
+  public String getAccountType() {
+    return accountType;
+  }
+
+  public UUID getAccountId() {
+    return accountId;
+  }
+
+  public String getReasonCode() {
+    return reasonCode;
+  }
+
+  public String getReason() {
+    return reason;
+  }
+
+  public boolean isActive() {
+    return active;
+  }
+
+  public Instant getBlockedUntil() {
+    return blockedUntil;
+  }
+
+  /**
+   * Executes the release operation.
+   */
   public void release(String actor, Instant releasedAt) {
     this.active = false;
     this.releasedBy = actor;

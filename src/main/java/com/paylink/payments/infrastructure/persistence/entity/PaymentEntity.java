@@ -6,10 +6,13 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import java.util.UUID;
 
+/**
+ * Defines PaymentEntity for the PayLink module.
+ */
 @Entity
 @Table(name = "PAYMENTS")
 public class PaymentEntity {
@@ -61,6 +64,9 @@ public class PaymentEntity {
 
   protected PaymentEntity() {}
 
+  /**
+   * Executes the PaymentEntity operation.
+   */
   public PaymentEntity(
       UUID id,
       UUID customerId,
@@ -91,24 +97,77 @@ public class PaymentEntity {
     this.updatedAt = now;
   }
 
-  public UUID getId() { return id; }
-  public UUID getCustomerId() { return customerId; }
-  public UUID getAgentId() { return agentId; }
-  public UUID getBillerServiceId() { return billerServiceId; }
-  public UUID getPayerWalletId() { return payerWalletId; }
-  public String getReference() { return reference; }
-  public String getBillerReference() { return billerReference; }
-  public void setBillerReference(String value) { billerReference = value; }
-  public String getInputValues() { return inputValues; }
-  public BigDecimal getBillAmount() { return billAmount; }
-  public BigDecimal getFeeAmount() { return feeAmount; }
-  public BigDecimal getTotalAmount() { return totalAmount; }
-  public String getStatus() { return status; }
-  public void setStatus(String value) { status = value; }
-  public String getReasonCode() { return reasonCode; }
-  public void setReasonCode(String value) { reasonCode = value; }
-  public Instant getCreatedAt() { return createdAt; }
-  public Instant getUpdatedAt() { return updatedAt; }
+  public UUID getId() {
+    return id;
+  }
+
+  public UUID getCustomerId() {
+    return customerId;
+  }
+
+  public UUID getAgentId() {
+    return agentId;
+  }
+
+  public UUID getBillerServiceId() {
+    return billerServiceId;
+  }
+
+  public UUID getPayerWalletId() {
+    return payerWalletId;
+  }
+
+  public String getReference() {
+    return reference;
+  }
+
+  public String getBillerReference() {
+    return billerReference;
+  }
+
+  public void setBillerReference(String value) {
+    billerReference = value;
+  }
+
+  public String getInputValues() {
+    return inputValues;
+  }
+
+  public BigDecimal getBillAmount() {
+    return billAmount;
+  }
+
+  public BigDecimal getFeeAmount() {
+    return feeAmount;
+  }
+
+  public BigDecimal getTotalAmount() {
+    return totalAmount;
+  }
+
+  public String getStatus() {
+    return status;
+  }
+
+  public void setStatus(String value) {
+    status = value;
+  }
+
+  public String getReasonCode() {
+    return reasonCode;
+  }
+
+  public void setReasonCode(String value) {
+    reasonCode = value;
+  }
+
+  public Instant getCreatedAt() {
+    return createdAt;
+  }
+
+  public Instant getUpdatedAt() {
+    return updatedAt;
+  }
 
   public void touch() {
     updatedAt = Instant.now();

@@ -7,6 +7,10 @@ import org.springframework.stereotype.Component;
 /** State Pattern guard for the nine allowed payment lifecycle transitions. */
 @Component
 public class PaymentStateMachine {
+
+  /**
+   * Executes the transition operation.
+   */
   public void transition(String current, PaymentStatus next) {
     PaymentStatus from = PaymentStatus.fromDatabaseValue(current);
     if (!from.canTransitionTo(next)) {

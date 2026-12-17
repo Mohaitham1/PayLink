@@ -18,6 +18,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Defines FraudController for the PayLink module.
+ */
 @RestController
 @RequestMapping("/api/v1/fraud/accounts")
 public class FraudController {
@@ -27,6 +30,9 @@ public class FraudController {
     this.accountBlocks = accountBlocks;
   }
 
+  /**
+   * Executes the block operation.
+   */
   @PostMapping("/{accountType}/{accountId}/block")
   @Authenticated
   @AuthorizedRole({Role.SUPPORT, Role.ADMIN})
@@ -40,6 +46,9 @@ public class FraudController {
     return ResponseEntity.ok(new ApiSuccessResponse<>("Account blocked", 200, result, null));
   }
 
+  /**
+   * Executes the unblock operation.
+   */
   @PostMapping("/{accountType}/{accountId}/unblock")
   @Authenticated
   @AuthorizedRole({Role.SUPPORT, Role.ADMIN})

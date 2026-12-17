@@ -26,6 +26,9 @@ public class FraudCheckService {
   private final AuditLogService audit;
   private final List<FraudRuleHandler> chain;
 
+  /**
+   * Executes the FraudCheckService operation.
+   */
   public FraudCheckService(
       FraudRuleJpaRepository rules,
       AccountBlockJpaRepository blocks,
@@ -42,6 +45,9 @@ public class FraudCheckService {
         this::velocityHandler);
   }
 
+  /**
+   * Executes the evaluate operation.
+   */
   @Transactional
   public FraudDecision evaluate(FraudCheckContext context) {
     Evaluation evaluation =

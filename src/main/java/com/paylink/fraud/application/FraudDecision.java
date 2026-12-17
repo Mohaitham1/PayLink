@@ -1,5 +1,8 @@
 package com.paylink.fraud.application;
 
+/**
+ * Defines FraudDecision for the PayLink module.
+ */
 public record FraudDecision(boolean approved, String reasonCode, String message) {
   public static FraudDecision approve() {
     return new FraudDecision(true, "APPROVED", "No fraud rules were triggered");

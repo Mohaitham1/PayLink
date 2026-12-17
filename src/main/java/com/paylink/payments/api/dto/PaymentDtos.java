@@ -13,15 +13,24 @@ import java.util.UUID;
 public final class PaymentDtos {
   private PaymentDtos() {}
 
+  /**
+   * Defines BillInquiryRequest for the PayLink module.
+   */
   public record BillInquiryRequest(
       @NotNull UUID billerServiceId, @NotNull Map<String, String> inputValues) {}
 
+  /**
+   * Defines CreatePaymentRequest for the PayLink module.
+   */
   public record CreatePaymentRequest(
       @NotNull UUID billerServiceId,
       @NotNull UUID walletId,
       @NotNull @Positive BigDecimal billAmount,
       @NotNull Map<String, String> inputValues) {}
 
+  /**
+   * Defines PaymentResponse for the PayLink module.
+   */
   public record PaymentResponse(
       UUID id,
       String reference,
@@ -33,6 +42,9 @@ public final class PaymentDtos {
       String reasonCode,
       Instant createdAt) {}
 
+  /**
+   * Defines BillInquiryResponse for the PayLink module.
+   */
   public record BillInquiryResponse(
       UUID billerServiceId,
       String serviceName,
@@ -47,9 +59,15 @@ public final class PaymentDtos {
       String billerReference,
       String reasonCode) {}
 
+  /**
+   * Defines PaymentDetailsResponse for the PayLink module.
+   */
   public record PaymentDetailsResponse(
       PaymentResponse payment, java.util.List<PaymentHistoryResponse> history) {}
 
+  /**
+   * Defines PaymentHistoryResponse for the PayLink module.
+   */
   public record PaymentHistoryResponse(
       UUID id,
       String fromStatus,
@@ -58,6 +76,9 @@ public final class PaymentDtos {
       String actor,
       Instant occurredAt) {}
 
+  /**
+   * Defines CallbackRequest for the PayLink module.
+   */
   public record CallbackRequest(
       @NotNull UUID billerId,
       @NotBlank @Size(max = 150) String callbackReference,

@@ -12,6 +12,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Defines FraudAccountBlockService for the PayLink module.
+ */
 @Service
 public class FraudAccountBlockService {
   private final AccountBlockJpaRepository blocks;
@@ -22,6 +25,9 @@ public class FraudAccountBlockService {
     this.audit = audit;
   }
 
+  /**
+   * Executes the block operation.
+   */
   @Transactional
   public AccountBlockResponse block(
       String accountType, UUID accountId, AccountBlockRequest request, String actor) {
@@ -64,6 +70,9 @@ public class FraudAccountBlockService {
     return toResponse(block);
   }
 
+  /**
+   * Executes the unblock operation.
+   */
   @Transactional
   public int unblock(String accountType, UUID accountId, String reason, String actor) {
     String type = normalizeType(accountType);

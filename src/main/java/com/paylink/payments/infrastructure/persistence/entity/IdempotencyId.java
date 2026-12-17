@@ -6,6 +6,9 @@ import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Defines IdempotencyId for the PayLink module.
+ */
 @Embeddable
 public class IdempotencyId implements Serializable {
   @Column(name = "owner_type", length = 20)
@@ -19,6 +22,9 @@ public class IdempotencyId implements Serializable {
 
   protected IdempotencyId() {}
 
+  /**
+   * Executes the IdempotencyId operation.
+   */
   public IdempotencyId(String type, UUID owner, String key) {
     ownerType = type;
     ownerId = owner;

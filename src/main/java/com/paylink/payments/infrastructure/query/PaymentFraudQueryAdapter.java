@@ -9,6 +9,9 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
+/**
+ * Defines PaymentFraudQueryAdapter for the PayLink module.
+ */
 @Component
 public class PaymentFraudQueryAdapter implements PaymentFraudQueryPort {
   private static final List<String> DAILY_LIMIT_STATUSES =

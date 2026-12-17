@@ -5,11 +5,14 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.Nationalized;
+import org.hibernate.type.SqlTypes;
 
+/**
+ * Defines PaymentHistoryEntity for the PayLink module.
+ */
 @Entity
 @Table(name = "PAYMENT_HISTORY_ENTRIES")
 public class PaymentHistoryEntity {
@@ -37,6 +40,9 @@ public class PaymentHistoryEntity {
 
   protected PaymentHistoryEntity() {}
 
+  /**
+   * Executes the PaymentHistoryEntity operation.
+   */
   public PaymentHistoryEntity(
       UUID id,
       UUID paymentId,
@@ -54,11 +60,31 @@ public class PaymentHistoryEntity {
     this.occurredAt = occurredAt;
   }
 
-  public UUID getId() { return id; }
-  public UUID getPaymentId() { return paymentId; }
-  public String getFromStatus() { return fromStatus; }
-  public String getToStatus() { return toStatus; }
-  public String getReason() { return reason; }
-  public String getActor() { return actor; }
-  public Instant getOccurredAt() { return occurredAt; }
+  public UUID getId() {
+    return id;
+  }
+
+  public UUID getPaymentId() {
+    return paymentId;
+  }
+
+  public String getFromStatus() {
+    return fromStatus;
+  }
+
+  public String getToStatus() {
+    return toStatus;
+  }
+
+  public String getReason() {
+    return reason;
+  }
+
+  public String getActor() {
+    return actor;
+  }
+
+  public Instant getOccurredAt() {
+    return occurredAt;
+  }
 }

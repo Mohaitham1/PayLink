@@ -7,12 +7,12 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
 
 import com.paylink.billercatalog.application.port.BillerCatalogPort;
+import com.paylink.fees.application.service.FeeCalculator;
 import com.paylink.payments.api.dto.PaymentDtos.CreatePaymentRequest;
 import com.paylink.payments.api.dto.PaymentDtos.PaymentResponse;
 import com.paylink.payments.domain.model.PaymentStatus;
 import com.paylink.payments.infrastructure.persistence.repository.PaymentHistoryJpaRepository;
 import com.paylink.payments.infrastructure.persistence.repository.PaymentJpaRepository;
-import com.paylink.fees.application.service.FeeCalculator;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
@@ -80,6 +80,7 @@ class PaymentOrchestrationTest {
         .pay(serviceId, preparedResponse.reference(), amount, Map.of("meter_number", "12345678"));
     order.verify(transactions).finalizeProviderResponse(paymentId, approved);
   }
+
   @Test
   void providerTimeoutLeavesPaymentUnknownForLaterConfirmation() {
     PaymentService service =

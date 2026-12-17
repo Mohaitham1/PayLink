@@ -18,11 +18,20 @@ public interface BillerPaymentGateway {
       BigDecimal amount,
       Map<String, String> inputValues);
 
+  /**
+   * Defines ProviderInquiryResult for the PayLink module.
+   */
   record ProviderInquiryResult(
       Outcome outcome, BigDecimal billAmount, String providerReference, String reasonCode) {}
 
+  /**
+   * Defines ProviderResult for the PayLink module.
+   */
   record ProviderResult(Outcome outcome, String providerReference, String reasonCode) {}
 
+  /**
+   * Defines Outcome for the PayLink module.
+   */
   enum Outcome {
     APPROVED,
     ACCEPTED,

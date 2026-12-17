@@ -48,6 +48,9 @@ public class PaymentController {
     this.callbackSecret = callbackSecret;
   }
 
+  /**
+   * Executes the inquire operation.
+   */
   @GetMapping("/inquiry/{serviceId}")
   @Authenticated
   @AuthorizedRole({Role.CUSTOMER, Role.AGENT})
@@ -58,6 +61,9 @@ public class PaymentController {
             payments.inquire(serviceId), null));
   }
 
+  /**
+   * Executes the inquireProvider operation.
+   */
   @PostMapping("/inquiry")
   @Authenticated
   @AuthorizedRole({Role.CUSTOMER, Role.AGENT})
@@ -68,6 +74,9 @@ public class PaymentController {
             payments.inquire(body), null));
   }
 
+  /**
+   * Executes the create operation.
+   */
   @PostMapping
   @Authenticated
   @AuthorizedRole({Role.CUSTOMER, Role.AGENT})
@@ -83,6 +92,9 @@ public class PaymentController {
         .body(new ApiSuccessResponse<>("Payment request processed", status.value(), result, null));
   }
 
+  /**
+   * Executes the myPayments operation.
+   */
   @GetMapping("/history")
   @Authenticated
   @AuthorizedRole({Role.CUSTOMER, Role.AGENT})
@@ -104,6 +116,9 @@ public class PaymentController {
     return ResponseEntity.ok(new ApiSuccessResponse<>("Payment retrieved", 200, result, null));
   }
 
+  /**
+   * Executes the get operation.
+   */
   @GetMapping("/{paymentId}")
   @Authenticated
   @AuthorizedRole({Role.CUSTOMER, Role.AGENT})
@@ -115,6 +130,9 @@ public class PaymentController {
     return ResponseEntity.ok(new ApiSuccessResponse<>("Payment retrieved", 200, result, null));
   }
 
+  /**
+   * Executes the history operation.
+   */
   @GetMapping("/{paymentId}/history")
   @Authenticated
   @AuthorizedRole({Role.CUSTOMER, Role.AGENT, Role.SUPPORT, Role.ADMIN})

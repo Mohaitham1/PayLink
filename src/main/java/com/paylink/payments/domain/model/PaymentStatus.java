@@ -4,6 +4,9 @@ package com.paylink.payments.domain.model;
 public enum PaymentStatus {
   INITIATED, FUNDS_HELD, SENT_TO_BILLER, COMPLETED, FAILED, UNKNOWN, REJECTED, REFUNDED;
 
+  /**
+   * Executes the databaseValue operation.
+   */
   public String databaseValue() {
     return switch (this) {
       case INITIATED -> "Initiated";
@@ -21,6 +24,9 @@ public enum PaymentStatus {
     return PaymentStatus.valueOf(value.replaceAll("([a-z])([A-Z])", "$1_$2").toUpperCase());
   }
 
+  /**
+   * Executes the canTransitionTo operation.
+   */
   public boolean canTransitionTo(PaymentStatus next) {
     return switch (this) {
       case INITIATED -> next == FUNDS_HELD || next == REJECTED;

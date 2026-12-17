@@ -36,6 +36,9 @@ public class PaymentService {
   private final FeeCalculator fees;
   private final BillerPaymentGateway biller;
 
+  /**
+   * Executes the PaymentService operation.
+   */
   public PaymentService(
       PaymentTransactionService transactions,
       PaymentJpaRepository payments,
@@ -51,6 +54,9 @@ public class PaymentService {
     this.biller = biller;
   }
 
+  /**
+   * Executes the inquire operation.
+   */
   @Transactional(readOnly = true)
   public BillInquiryResponse inquire(UUID serviceId) {
     BillerCatalogPort.BillerServiceDetails service = getService(serviceId);
@@ -59,6 +65,9 @@ public class PaymentService {
         requiredInputs(service), "INPUTS_REQUIRED", null, null, null, false, null, null);
   }
 
+  /**
+   * Executes the inquire operation.
+   */
   public BillInquiryResponse inquire(BillInquiryRequest request) {
     if (!biller.isConfigured()) {
       throw new PaymentExceptions.ServiceUnavailable("BILLER_ADAPTER_NOT_CONFIGURED");
@@ -144,6 +153,9 @@ public class PaymentService {
     return transactions.finalizeProviderResponse(prepared.paymentId(), providerResult);
   }
 
+  /**
+   * Executes the getMyPayments operation.
+   */
   @Transactional(readOnly = true)
   public List<PaymentResponse> getMyPayments(UUID actorId, String role) {
     if (role.equals("CUSTOMER")) {
@@ -165,6 +177,9 @@ public class PaymentService {
     return toResponse(findOwnedPayment(paymentId, actorId, role));
   }
 
+  /**
+   * Executes the getPaymentByReference operation.
+   */
   @Transactional(readOnly = true)
   public PaymentDetailsResponse getPaymentByReference(String reference) {
     PaymentEntityLookup lookup = findPaymentByReference(reference);
@@ -173,6 +188,9 @@ public class PaymentService {
     return new PaymentDetailsResponse(lookup.response(), paymentHistory);
   }
 
+  /**
+   * Executes the getHistory operation.
+   */
   @Transactional(readOnly = true)
   public List<PaymentHistoryResponse> getHistory(UUID paymentId, UUID actorId, String role) {
     if (role.equals("CUSTOMER") || role.equals("AGENT")) {

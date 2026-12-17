@@ -13,11 +13,17 @@ public interface BillerCallbackPort {
 
   void markStatus(UUID billerId, String callbackReference, String status);
 
+  /**
+   * Defines RegistrationStatus for the PayLink module.
+   */
   enum RegistrationStatus {
     REGISTERED,
     DUPLICATE,
     CONFLICT
   }
 
+  /**
+   * Defines CallbackRegistration for the PayLink module.
+   */
   record CallbackRegistration(RegistrationStatus status) {}
 }

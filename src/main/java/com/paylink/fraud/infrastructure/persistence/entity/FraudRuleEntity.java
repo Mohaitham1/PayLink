@@ -6,6 +6,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.util.UUID;
 
+/**
+ * Defines FraudRuleEntity for the PayLink module.
+ */
 @Entity
 @Table(name = "FRAUD_RULES")
 public class FraudRuleEntity {
@@ -28,8 +31,19 @@ public class FraudRuleEntity {
 
   protected FraudRuleEntity() {}
 
-  public String getRuleCode() { return ruleCode; }
-  public String getRuleType() { return ruleType; }
-  public int getPriority() { return priority; }
-  public String getConfigurationJson() { return configurationJson; }
+  public String getRuleCode() {
+    return ruleCode;
+  }
+
+  public String getRuleType() {
+    return ruleType;
+  }
+
+  public int getPriority() {
+    return priority;
+  }
+
+  public String getConfigurationJson() {
+    return configurationJson;
+  }
 }

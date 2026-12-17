@@ -26,7 +26,10 @@
 - Migrations must be tested before merging.
 - Hibernate uses ddl-auto=validate and must not create or modify the schema.
 - Never create or modify project tables manually in SQL Server Management Studio.
-
+- V5__billercatalog_extend_schema.sql (Biller Catalog): adds BILLERS.category,
+  BILLER_SERVICES.amount_source, REQUIRED_INPUT_FIELDS.label/field_type + unique (service, name).
+- V6__seed_billers_catalog.sql (Biller Catalog): seeds ELECTROCO, AQUACO, TOPUPNET.
+- The next available migration version is V7. (V3 and V4 already exist.)
 
 ## Shared Audit Implementation
 

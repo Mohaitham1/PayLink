@@ -55,6 +55,12 @@ jobs:
 
       - name: Build and start Docker Compose stack
         run: docker compose up --build -d
+        
+      - name: Debug DB Init
+        if: always()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color db-init  
 
       - name: Verify deployed health endpoint
         run: |

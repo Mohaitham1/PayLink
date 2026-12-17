@@ -1,4 +1,3 @@
-
 package com.paylink.accounts.infrastructure.persistence.repository;
 
 import com.paylink.accounts.infrastructure.persistence.entity.HoldEntity;

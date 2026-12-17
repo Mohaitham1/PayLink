@@ -166,7 +166,7 @@ public class PaymentController {
     return switch (paymentStatus) {
       case "Completed", "Refunded" -> HttpStatus.OK;
       case "SentToBiller", "Unknown" -> HttpStatus.ACCEPTED;
-      case "Rejected" -> HttpStatus.UNPROCESSABLE_ENTITY;
+      case "Rejected" -> HttpStatus.valueOf(422);
       default -> HttpStatus.OK;
     };
   }

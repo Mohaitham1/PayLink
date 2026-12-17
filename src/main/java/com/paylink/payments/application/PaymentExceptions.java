@@ -21,7 +21,7 @@ public final class PaymentExceptions {
    */
   public static class UnprocessableEntity extends ApplicationException {
     public UnprocessableEntity(String message) {
-      super(message, HttpStatus.UNPROCESSABLE_ENTITY);
+      super(message, HttpStatus.valueOf(422));
     }
   }
 

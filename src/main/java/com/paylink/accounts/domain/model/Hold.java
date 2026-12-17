@@ -1,4 +1,3 @@
-
 package com.paylink.accounts.domain.model;
 
 import java.math.BigDecimal;

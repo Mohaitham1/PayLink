@@ -1,4 +1,3 @@
-
 package com.paylink.accounts.domain.repository;
 
 import com.paylink.accounts.domain.model.Hold;

@@ -1,4 +1,3 @@
-
 package com.paylink.accounts.api.controller;
 
 import com.paylink.accounts.api.dto.AccountDtos.AuthResponse;

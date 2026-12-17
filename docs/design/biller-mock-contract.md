@@ -28,8 +28,9 @@ Test data: account 123456 = 120.00, 999999 = not found, others 50.00. Answers in
 - POST /api/topups {"reference","phoneNumber","amount","callbackUrl"}
        -> 202 {"status":"ACCEPTED","topupId"} | 422 {"status":"REFUSED","errorCode"}
 - GET  /api/topups/{ref} -> {"status":"PENDING|SUCCESS|FAILED"} | 404
-- Callback (TopUpNet -> PayLink), header `X-Callback-Secret`:
-  {"reference","status":"SUCCESS|FAILED","errorCode"}
+- Callback (TopUpNet -> PayLink): POST /api/v1/payments/callbacks/biller, header
+  `X-Biller-Secret`, body {"billerId","callbackReference":"CB-<ref>","paymentReference",
+  "result":"SUCCESS|FAILED","providerReference"}. The endpoint belongs to Payment Processing.
 
 ## PayLink reason codes produced by adapters
 ACCOUNT_NOT_FOUND, AMOUNT_ABOVE_BILL, AMOUNT_MISMATCH, BILL_ALREADY_PAID,

@@ -29,31 +29,15 @@ held). Only an explicit refusal becomes `REFUSED`.
 
 ## Callback de-duplication (Hard Case 6)
 
-TopUpNet confirms payments asynchronously by calling PayLink back. Networks and billers
-can repeat a callback, so `BillerCallbackService` (`billers/application/service`) makes
-sure the same result is never applied twice.
+The endpoint `POST /api/v1/payments/callbacks/biller` belongs to Payment Processing. It
+checks the `X-Biller-Secret` header and calls `BillerCallbackPort.register(...)`, which
+Biller Integration implements in `BillerCallbackPortAdapter`. Events are stored in
+`BILLER_CALLBACK_EVENTS` (unique per biller and callback reference).
 
-**How it works.**
-1. The shared secret in the `X-Callback-Secret` header is checked (wrong or missing: 401).
-2. `BillerAdapter.parseCallback` turns the raw body into a neutral `BillerCallback`.
-3. An event key is built from the PayLink payment reference and the result:
-   `<reference>:SUCCESS` or `<reference>:FAILED`. It is stored in
-   `BILLER_CALLBACK_EVENTS.callback_reference`.
-4. The service decides:
+| Situation | Result | What happens |
+|---|---|---|
+| Reference already stored, same payload hash | `DUPLICATE` | Ignored, logged, event marked DUPLICATE. Payment unchanged. |
+| Reference already stored, different payload | `CONFLICT` | Event marked CONFLICT, flagged for support. Payment unchanged. |
+| New reference | `REGISTERED` | Payment Processing applies the state change once. |
 
-| Situation | Example | Result | What happens |
-|---|---|---|---|
-| Same key already stored | `SUCCESS` arrives twice | `DUPLICATE` | Ignored and logged. No state change, no notification. |
-| Opposite key already stored | `SUCCESS` stored, then `FAILED` arrives | `CONFLICT` | Stored with status `CONFLICT`, logged, flagged for support (AMB-22). Payment unchanged. |
-| Neither key stored | First callback for the payment | `NEW` | Payment Processing applies the state change. |
-
-**Concurrency.** The table has `UNIQUE (biller_id, callback_reference)` in V1. If two
-identical callbacks arrive at the same moment, the second insert fails and is treated as
-`DUPLICATE`, so the payment still completes exactly once.
-
-**Responsibility split.** Biller Integration (this module) checks the secret, parses and
-de-duplicates. Payment Processing owns the HTTP endpoint and applies the payment state
-change only when the result is `NEW`. The endpoint should still answer `200` for
-`DUPLICATE` so TopUpNet stops retrying.
-
-**Test.** `BillerCallbackServiceTest` (`hardCase6SecondSuccessCallbackIsADuplicateAndStoresNothing`).
+Test: `BillerCallbackPortAdapterTest.hardCase6SecondIdenticalCallbackIsADuplicateAndInsertsNothing`.

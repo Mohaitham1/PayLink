@@ -33,14 +33,14 @@ This document establishes conventions, not undocumented business decisions. Exac
 | POST /api/v1/admin/billers/{billerId}/services | ADMIN | Add service + input fields |
 | PUT /api/v1/admin/services/{serviceId} | ADMIN | Edit / disable service |
 
-Public Java contracts for Payment Processing:
-- `BillerCatalogService.getPayableService(serviceId)` (404 SERVICE_NOT_FOUND,
-  422 BILLER_DISABLED / SERVICE_DISABLED) and `validateInputValues(details, values)`.
-- `BillerAdapterFactory.getAdapter(code)` -> `BillerAdapter` (`inquire`, `pay`,
-  `queryStatus`, `parseCallback`). `pay` never throws for biller problems.
-- `BillerCallbackService.handle(code, secretHeader, rawBody)` -> NEW / DUPLICATE / CONFLICT.
-- `PaymentRetryService`: `scheduleRequeries`, `findDueRetries`, `markExecuted`, `cancelPending`.
-- Inquiry failure throws `BillerUnavailableException` (503); unknown meter = 404 BILL_NOT_FOUND.
+Contracts implemented for Payment Processing:
+- `BillerCatalogPort` -> `BillerCatalogPortAdapter` (active = biller and service active).
+- `BillerPaymentGateway` -> `AdapterBillerPaymentGateway`
+  (CONFIRMED->APPROVED, REFUSED->DECLINED, ACCEPTED_PENDING->ACCEPTED,
+  TIMED_OUT / NOT_FOUND->UNKNOWN; unknown meter -> DECLINED BILL_NOT_FOUND).
+- `BillerCallbackPort` -> `BillerCallbackPortAdapter`.
+- `PaymentRetryService`: `scheduleRequeries`, `findDueRetries`, `markExecuted`, `cancelPending`
+  (not called yet, see coordination notes).
 
 ### Phase 1 role matrix
 

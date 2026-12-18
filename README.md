@@ -45,6 +45,18 @@ Key engineering concerns include:
 - Asynchronous communication through RabbitMQ.
 - Automated testing and continuous integration.
 
+## Project Demonstration
+
+A video demonstration of PayLink is available below:
+
+**[Watch the PayLink Demo]https://drive.google.com/file/d/1HUD19Nny45z5YWMtt9r871DO329jgQXW/view?usp=sharing**
+
+The demonstration covers:
+- Swagger Overview
+- CI pipeline and automated testing.
+- Application health and running Docker services.
+- Project architecture and implementation.
+
 ## Core Modules
 
 | Module | Responsibility |

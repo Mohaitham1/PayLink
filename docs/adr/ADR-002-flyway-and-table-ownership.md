@@ -1,22 +1,46 @@
 # ADR-002: Flyway Migrations and Single-Module Table Ownership
 
-- Status: Accepted (baseline database workflow)
-- Date: 2026-12-06
-- Decision owners: Project team
+- **Status:** Accepted
+- **Date:** 2026-12-06
+- **Decision owners:** PayLink project team
 
 ## Context
 
-Parallel development can create conflicting schema changes, duplicate migrations, and accidental edits to another module's tables.
+PayLink is developed by multiple contributors working on different business modules against one shared SQL Server database.
+
+Without a consistent schema-change process, parallel development can lead to conflicting migration versions, duplicate schema changes, and accidental modifications to tables owned by another module.
+
+The project needs a single, reviewable mechanism for database changes and clear ownership of database tables.
 
 ## Decision
 
-Flyway SQL migrations are the only schema-change mechanism. Migration versions are globally sequential and reserved by the Integration Lead. Every table has exactly one owning module as recorded in `docs/design/database-ownership.md`. Hibernate remains `ddl-auto=validate`.
+**Flyway SQL migrations are the authoritative mechanism for database schema changes.**
 
-`V1__initial_schema.sql` is the baseline and must not be edited after it has been applied to a teammate's database. Future schema changes use new migrations.
+Migration versions are globally sequential across the project. Each new migration must use the next available version and must be reviewed as part of the normal integration process.
+
+Every database table has exactly one owning module. The ownership mapping is maintained in `docs/design/database-ownership.md`.
+
+Hibernate is configured with:
+
+```properties
+spring.jpa.hibernate.ddl-auto=validate
+```
+
+Hibernate validates the entity mapping against the database schema; it does not create or update the schema automatically.
+
+`V1__initial_schema.sql` is the baseline migration and must not be edited after it has been applied to a shared or teammate database. Subsequent schema changes must be introduced through new versioned migration files.
+
+## Alternatives Considered
+
+1. **Hibernate schema generation:** Rejected because automatic schema updates do not provide the same explicit, version-controlled migration history.
+2. **Manual database changes:** Rejected because changes would be difficult to reproduce consistently across developer environments.
+3. **Flyway migrations (chosen):** Provides ordered, version-controlled SQL changes that can be reviewed and applied consistently.
 
 ## Consequences
 
-- A module owner changes only tables they own.
-- Cross-module schema changes require affected-owner review.
-- Every migration is tested against a clean database before merge.
-- Teammates must reserve migration numbers before implementing schema work.
+- Schema changes are committed as Flyway migration files.
+- Existing migrations that have already been applied must remain unchanged.
+- A module owner is responsible for changes to tables owned by that module.
+- Changes affecting another module's tables require review by the affected module owner.
+- Migrations must be tested against a clean database before integration.
+- Migration numbering must be coordinated across the repository to avoid version conflicts.

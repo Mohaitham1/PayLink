@@ -12,6 +12,8 @@ import com.paylink.fraud.application.FraudDecision;
 import com.paylink.payments.api.dto.PaymentDtos.CallbackRequest;
 import com.paylink.payments.api.dto.PaymentDtos.CreatePaymentRequest;
 import com.paylink.payments.api.dto.PaymentDtos.PaymentResponse;
+import com.paylink.payments.application.event.PaymentOutcomeEvent;
+import com.paylink.payments.application.port.PaymentEventPublisher;
 import com.paylink.payments.domain.model.PaymentStatus;
 import com.paylink.payments.infrastructure.persistence.entity.IdempotencyEntity;
 import com.paylink.payments.infrastructure.persistence.entity.IdempotencyId;
@@ -38,6 +40,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -66,9 +69,10 @@ public class PaymentTransactionService {
   private final AuditLogService audit;
   private final JsonMapper json;
   private final JdbcTemplate jdbc;
+  private final PaymentEventPublisher eventPublisher;
 
   /**
-   * Executes the PaymentTransactionService operation.
+   * Executes the PaymentTransactionService operation without external event publishing.
    */
   public PaymentTransactionService(
       PaymentJpaRepository payments,
@@ -85,6 +89,44 @@ public class PaymentTransactionService {
       AuditLogService audit,
       JsonMapper json,
       JdbcTemplate jdbc) {
+    this(
+        payments,
+        history,
+        idempotency,
+        billerCatalog,
+        billerCallbacks,
+        walletPort,
+        walletService,
+        fees,
+        commissions,
+        fraud,
+        stateMachine,
+        audit,
+        json,
+        jdbc,
+        event -> {});
+  }
+
+  /**
+   * Executes the PaymentTransactionService operation.
+   */
+  @Autowired
+  public PaymentTransactionService(
+      PaymentJpaRepository payments,
+      PaymentHistoryJpaRepository history,
+      IdempotencyJpaRepository idempotency,
+      BillerCatalogPort billerCatalog,
+      BillerCallbackPort billerCallbacks,
+      PaymentWalletPort walletPort,
+      WalletService walletService,
+      FeeCalculator fees,
+      CommissionService commissions,
+      FraudCheckService fraud,
+      PaymentStateMachine stateMachine,
+      AuditLogService audit,
+      JsonMapper json,
+      JdbcTemplate jdbc,
+      PaymentEventPublisher eventPublisher) {
     this.payments = payments;
     this.history = history;
     this.idempotency = idempotency;
@@ -99,6 +141,7 @@ public class PaymentTransactionService {
     this.audit = audit;
     this.json = json;
     this.jdbc = jdbc;
+    this.eventPublisher = eventPublisher == null ? event -> {} : eventPublisher;
   }
 
   /** Creates the payment, checks fraud, and commits the wallet hold before returning. */
@@ -262,14 +305,17 @@ public class PaymentTransactionService {
         }
         transition(
             payment, PaymentStatus.COMPLETED, null, "Biller confirmed payment", "SYSTEM|PAYMENTS");
+        publishCompletedEvent(payment);
       }
       case ACCEPTED -> payment.setReasonCode(null);
       case DECLINED -> {
+        String failureReason =
+            providerResult.reasonCode() == null ? "BILLER_DECLINED" : providerResult.reasonCode();
         walletService.releaseHold(paymentId, "SYSTEM|PAYMENTS");
         transition(
             payment,
             PaymentStatus.FAILED,
-            providerResult.reasonCode() == null ? "BILLER_DECLINED" : providerResult.reasonCode(),
+            failureReason,
             "Biller declined payment",
             "SYSTEM|PAYMENTS");
         transition(
@@ -278,6 +324,7 @@ public class PaymentTransactionService {
             "HOLD_RELEASED",
             "Released held funds after biller refusal",
             "SYSTEM|PAYMENTS");
+        publishFailedEvent(payment, failureReason);
       }
       case UNKNOWN ->
           transition(
@@ -408,7 +455,99 @@ public class PaymentTransactionService {
         "BILLER_CALLBACK",
         null,
         null);
+    if (result.equals("APPROVED")) {
+      publishCompletedEvent(payment);
+    } else {
+      publishFailedEvent(payment, "BILLER_DECLINED");
+    }
     return toResponse(payment);
+  }
+
+  /**
+   * Resolves an {@code Unknown} payment during nightly reconciliation without duplicating logic or
+   * violating the payment state machine.
+   */
+  @Transactional
+  public void resolveUnknownFromReconciliation(
+      UUID paymentId, boolean paid, String reasonCode, String actor) {
+    PaymentEntity payment =
+        payments
+            .findByIdForUpdate(paymentId)
+            .orElseThrow(() -> new DomainExceptions.NotFoundRequestException("Payment not found"));
+    if (PaymentStatus.fromDatabaseValue(payment.getStatus()) != PaymentStatus.UNKNOWN) {
+      return;
+    }
+
+    String effectiveActor = (actor == null || actor.isBlank()) ? "SYSTEM|RECONCILIATION" : actor;
+    if (paid) {
+      walletService.captureHold(paymentId, effectiveActor);
+      if (payment.getAgentId() != null) {
+        commissions.creditCommission(
+            paymentId, payment.getAgentId(), Money.of(payment.getFeeAmount()));
+      }
+      transition(
+          payment,
+          PaymentStatus.COMPLETED,
+          null,
+          "Confirmed by biller settlement file",
+          effectiveActor);
+      publishCompletedEvent(payment);
+    } else {
+      String failureReason =
+          (reasonCode == null || reasonCode.isBlank()) ? "MISSING_IN_SETTLEMENT" : reasonCode;
+      walletService.releaseHold(paymentId, effectiveActor);
+      transition(
+          payment,
+          PaymentStatus.FAILED,
+          failureReason,
+          "Marked failed by reconciliation",
+          effectiveActor);
+      transition(
+          payment,
+          PaymentStatus.REFUNDED,
+          "HOLD_RELEASED",
+          "Released held funds after reconciliation failure",
+          effectiveActor);
+      publishFailedEvent(payment, failureReason);
+    }
+  }
+
+  private void publishCompletedEvent(PaymentEntity payment) {
+    eventPublisher.publish(
+        PaymentOutcomeEvent.completed(
+            payment.getId(),
+            payment.getCustomerId(),
+            payment.getAgentId(),
+            payment.getReference(),
+            payment.getBillAmount(),
+            payment.getFeeAmount(),
+            payment.getTotalAmount(),
+            resolveBillerName(payment.getBillerServiceId()),
+            Instant.now()));
+  }
+
+  private void publishFailedEvent(PaymentEntity payment, String failureReason) {
+    eventPublisher.publish(
+        PaymentOutcomeEvent.failed(
+            payment.getId(),
+            payment.getCustomerId(),
+            payment.getAgentId(),
+            payment.getReference(),
+            payment.getBillAmount(),
+            payment.getFeeAmount(),
+            payment.getTotalAmount(),
+            resolveBillerName(payment.getBillerServiceId()),
+            failureReason,
+            Instant.now()));
+  }
+
+  private String resolveBillerName(UUID billerServiceId) {
+    try {
+      return billerCatalog.findBillerNameByServiceId(billerServiceId).orElse(null);
+    } catch (RuntimeException exception) {
+      log.warn("Unable to resolve biller name for serviceId={}", billerServiceId, exception);
+      return null;
+    }
   }
 
   private BillerCatalogPort.BillerServiceDetails getService(UUID id) {

@@ -1,7 +1,7 @@
 # ADR-003: Shared Authentication and Audit Conventions
 
-- Status: Proposed — team approval required
-- Date: 2026-12-06
+- Status: Accepted (implemented; config-provisioned SUPPORT/ADMIN auth added)
+- Date: 2026-12-06 (updated 2026-12-18)
 - Decision owners: Integration Lead and all module owners
 
 ## Context
@@ -16,6 +16,12 @@ Registration, login, role-based access, and auditability are cross-cutting requi
 - Reuse `AuditLogService` from `com.paylink.shared.audit`.
 - Every business/admin action that changes money, identity, payment state, access, or configuration writes an audit row in the same transaction.
 - Audit records must not contain secrets or raw credentials.
+- Audit records enforce append-only immutability via Hibernate (`@Immutable`, `updatable = false`) and SQL Server trigger `TR_AUDIT_LOG_ENTRIES_IMMUTABLE`.
+
+## Alternatives Considered
+
+1. **JPA entity listeners or database polling without explicit service calls (Rejected):** Cannot require mandatory free-text `reason` for Support/Admin actions or guarantee atomic `Propagation.MANDATORY` rollback with business mutations.
+2. **Public `/register` endpoint accepting an arbitrary `role` parameter (Rejected):** Exposes trivial privilege escalation to `ADMIN`/`SUPPORT`; privileged staff accounts remain strictly configuration-provisioned (`PrivilegedAccountAuthProvider`), disabled by default unless configured.
 
 ## Consequences
 

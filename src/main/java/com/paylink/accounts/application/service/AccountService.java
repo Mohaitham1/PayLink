@@ -20,6 +20,7 @@ import com.paylink.shared.security.service.PasswordService;
 import com.paylink.shared.security.service.TokenService;
 import java.util.Locale;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,9 +35,10 @@ public class AccountService {
   private final PasswordService passwordService;
   private final TokenService tokenService;
   private final AuditLogService auditLogService;
+  private final PrivilegedAccountAuthProvider privilegedAuthProvider;
 
   /**
-   * Creates the service.
+   * Creates the service with privileged role login disabled (primarily for unit tests).
    *
    * @param customerRepository the customer repository
    * @param agentRepository the agent repository
@@ -52,12 +54,46 @@ public class AccountService {
       PasswordService passwordService,
       TokenService tokenService,
       AuditLogService auditLogService) {
+    this(
+        customerRepository,
+        agentRepository,
+        walletRepository,
+        passwordService,
+        tokenService,
+        auditLogService,
+        PrivilegedAccountAuthProvider.disabled());
+  }
+
+  /**
+   * Creates the service.
+   *
+   * @param customerRepository the customer repository
+   * @param agentRepository the agent repository
+   * @param walletRepository the wallet repository
+   * @param passwordService hashes and compares passwords
+   * @param tokenService issues access and refresh tokens
+   * @param auditLogService writes audit records
+   * @param privilegedAuthProvider authenticates configured SUPPORT and ADMIN accounts
+   */
+  @Autowired
+  public AccountService(
+      CustomerJpaRepository customerRepository,
+      AgentJpaRepository agentRepository,
+      WalletJpaRepository walletRepository,
+      PasswordService passwordService,
+      TokenService tokenService,
+      AuditLogService auditLogService,
+      PrivilegedAccountAuthProvider privilegedAuthProvider) {
     this.customerRepository = customerRepository;
     this.agentRepository = agentRepository;
     this.walletRepository = walletRepository;
     this.passwordService = passwordService;
     this.tokenService = tokenService;
     this.auditLogService = auditLogService;
+    this.privilegedAuthProvider =
+        privilegedAuthProvider == null
+            ? PrivilegedAccountAuthProvider.disabled()
+            : privilegedAuthProvider;
   }
 
   /**
@@ -153,10 +189,10 @@ public class AccountService {
    * Checks the credentials and issues an access token and a refresh token. A wrong identifier and a
    * wrong password give the same answer, so nobody can find out which accounts exist.
    *
-   * @param request the role (CUSTOMER or AGENT), the identifier and the password
-   * @return the account, its wallet and the tokens
+   * @param request the role (CUSTOMER, AGENT, SUPPORT, or ADMIN), the identifier and the password
+   * @return the account, its wallet (when applicable) and the tokens
    * @throws DomainExceptions.UnauthorizedRequestException if the credentials are wrong
-   * @throws DomainExceptions.BadRequestException if the role is not CUSTOMER or AGENT
+   * @throws DomainExceptions.BadRequestException if the role is invalid
    */
   @Transactional(readOnly = true)
   public AuthResponse login(LoginRequest request) {
@@ -165,7 +201,11 @@ public class AccountService {
     return switch (role) {
       case "CUSTOMER" -> loginCustomer(request);
       case "AGENT" -> loginAgent(request);
-      default -> throw new DomainExceptions.BadRequestException("role must be CUSTOMER or AGENT");
+      case "SUPPORT" -> loginPrivileged(Role.SUPPORT, request);
+      case "ADMIN" -> loginPrivileged(Role.ADMIN, request);
+      default ->
+          throw new DomainExceptions.BadRequestException(
+              "role must be CUSTOMER, AGENT, SUPPORT, or ADMIN");
     };
   }
 
@@ -200,6 +240,14 @@ public class AccountService {
             .orElseThrow(() -> new DomainExceptions.NotFoundRequestException("Wallet not found"));
 
     return buildAuthResponse(agent.getId(), walletId, Role.AGENT);
+  }
+
+  private AuthResponse loginPrivileged(Role role, LoginRequest request) {
+    UUID accountId =
+        privilegedAuthProvider
+            .authenticate(role, request.identifier(), request.password())
+            .orElseThrow(AccountService::invalidCredentials);
+    return buildAuthResponse(accountId, null, role);
   }
 
   private AuthResponse buildAuthResponse(UUID accountId, UUID walletId, Role role) {

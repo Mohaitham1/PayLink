@@ -10,7 +10,12 @@ PayLink Phase 2 is a student project with multiple business capabilities and fou
 
 ## Decision
 
-Run one Spring Boot application and organize business capabilities as modules. Each module separates `api`, `application`, `domain`, and `infrastructure`. Cross-module interaction uses public application-level contracts; one module must not access another module's JPA entities or repositories.
+Run one Spring Boot application and organize business capabilities as modules. Each module separates `api`, `application`, `domain`, and `infrastructure`. Cross-module interaction uses public application-level contracts; one module must not access another module's JPA entities or repositories (enforced by ArchUnit `ArchitectureRulesTest`).
+
+## Alternatives Considered
+
+1. **Separately deployed microservices per module (Rejected):** Would require distributed sagas/two-phase commits across wallet holds, payments, fraud checks, and audit logs, plus extra CI/CD and service discovery overhead beyond a 4-person student project.
+2. **Unstructured layered Spring Boot monolith without module ports (Rejected):** Faster to scaffold initially, but would let JPA entities and biller protocol classes leak into `Payments`, violating `NFR-04` modifiability.
 
 ## Consequences
 

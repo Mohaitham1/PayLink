@@ -115,6 +115,45 @@ class FeeCalculatorTest {
 
     Money fee = feeCalculator.calculateFee(serviceId, Money.of(new BigDecimal("100.00")));
     assertEquals(new BigDecimal("1.50"), fee.amount());
+    assertEquals(
+        new BigDecimal("1.00"),
+        feeCalculator.calculateFee(serviceId, Money.of(new BigDecimal("20.00"))).amount());
+    assertEquals(
+        new BigDecimal("3.76"),
+        feeCalculator.calculateFee(serviceId, Money.of(new BigDecimal("250.50"))).amount());
+  }
+
+  @Test
+  void calculateFeeUsesTieredStrategyBoundaries() {
+    UUID serviceId = UUID.randomUUID();
+    UUID billerId = UUID.randomUUID();
+
+    FeeConfig config =
+        new FeeConfig(
+            UUID.randomUUID(),
+            serviceId,
+            FeeStrategyType.TIERED,
+            null,
+            null,
+            null,
+            Money.of(new BigDecimal("200.00")),
+            Money.of(new BigDecimal("2.00")),
+            Money.of(new BigDecimal("4.00")),
+            true);
+
+    when(feeConfigRepository.findActiveByBillerServiceId(serviceId))
+        .thenReturn(Optional.of(config));
+    when(feeConfigRepository.findBillerIdByBillerServiceId(serviceId))
+        .thenReturn(Optional.of(billerId));
+    when(promotionRepository.hasActivePromotion(eq(billerId), any(LocalDate.class)))
+        .thenReturn(false);
+
+    assertEquals(
+        new BigDecimal("2.00"),
+        feeCalculator.calculateFee(serviceId, Money.of(new BigDecimal("200.00"))).amount());
+    assertEquals(
+        new BigDecimal("4.00"),
+        feeCalculator.calculateFee(serviceId, Money.of(new BigDecimal("200.01"))).amount());
   }
 
   @Test

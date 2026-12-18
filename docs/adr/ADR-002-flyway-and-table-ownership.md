@@ -14,6 +14,11 @@ Flyway SQL migrations are the only schema-change mechanism. Migration versions a
 
 `V1__initial_schema.sql` is the baseline and must not be edited after it has been applied to a teammate's database. Future schema changes use new migrations.
 
+## Alternatives Considered
+
+1. **Hibernate `ddl-auto=update` automatic schema generation (Rejected):** Uncontrolled schema mutations across four developer branches cause race conditions, cannot express SQL Server triggers (`TR_AUDIT_LOG_ENTRIES_IMMUTABLE`) or partial unique indexes (`UX_WALLETS_CUSTOMER`), and risk silent financial data loss.
+2. **Per-module independent database schemas or separate SQL Server instances (Rejected):** Complicates foreign-key integrity between `PAYMENTS`, `HOLDS`, `NOTIFICATIONS`, and `RECONCILIATION_DIFFERENCES` inside a single modular monolith.
+
 ## Consequences
 
 - A module owner changes only tables they own.

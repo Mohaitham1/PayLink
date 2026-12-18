@@ -29,7 +29,18 @@
 - V5__billercatalog_extend_schema.sql (Biller Catalog): adds BILLERS.category,
   BILLER_SERVICES.amount_source, REQUIRED_INPUT_FIELDS.label/field_type + unique (service, name).
 - V6__seed_billers_catalog.sql (Biller Catalog): seeds ELECTROCO, AQUACO, TOPUPNET.
-- The next available migration version is V7. (V3 and V4 already exist.)
+- V7__notifications_extend_schema.sql (Notifications): adds event_id (with unique index
+  UX_NOTIFICATIONS_EVENT_CHANNEL), next_retry_at (with IX_NOTIFICATIONS_RETRY_DUE),
+  rendered_title, rendered_message, last_error, customer/payment lookup indexes.
+- V8__reconciliation_extend_schema.sql (Reconciliation): adds SETTLEMENT_FILES summary/hash
+  columns and UX_SETTLEMENT_FILES_BILLER_DATE_HASH, SETTLEMENT_LINES.biller_status, and
+  RECONCILIATION_DIFFERENCES metadata, review columns, and type/status check constraints.
+- V9__seed_fee_configs.sql (Fees and Commissions): seeds initial FEE_CONFIGS rows for the
+  seeded ELECTROCO, AQUACO, and TOPUPNET services.
+- V10__seed_netco_and_fraud_rules.sql (Biller Catalog, Fees, Fraud): seeds NETCO batch CSV
+  internet biller/service with TIERED fee config (2.00 up to 200.00, 4.00 above) and the
+  initial VELOCITY fraud rule (5 payments / 60 seconds / 10 minute block).
+- The next available migration version is V11. (V3 through V10 already exist.)
 
 ## Shared Audit Implementation
 

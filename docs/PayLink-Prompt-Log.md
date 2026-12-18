@@ -190,3 +190,52 @@
 - **Verdict:** Pending full Java 25 and Docker CI verification.
 - **Reason:** The working environment used for this preparation only has Java 21 and could not download Maven 3.10.1, while the project requires Java 25. Static XML/YAML checks passed, but the full Maven and Docker checks must be confirmed by GitHub Actions on the repository.
 - **Suggestions intentionally not implemented:** Customer/agent registration, login/refresh endpoint, wallet mutations, payment processing, biller adapters, fraud rules, notifications, and reconciliation business logic remain with the teammates named in the allocation. The agent-login identifier conflict (Phase 1 phone login vs `AGENTS.terminal_id`) is documented for an explicit team decision rather than silently guessed.
+
+---
+
+## Phase 2 – Notifications, Reconciliation, and Full Stack Integration (Person 4 & Team)
+
+### P4-01 – Notifications Module Design Before Implementation
+
+- **Task:** Design domain, persistence, application services, RabbitMQ consumer contract, REST APIs, and retry workflow for `FR-22` and `FR-23`.
+- **Prompt Summary:** Inspect the existing PayLink codebase and `V1` schema (`NOTIFICATIONS`), reuse existing tables without modifying Payments, and produce a design document for SMS/PUSH notifications with 3 retries (`1, 5, 15 min`) before `UNDELIVERED`.
+- **AI Response & Suggestions Evaluated:** Proposed the 4-layer package split (`api`, `application`, `domain`, `infrastructure`), `Notification` aggregate, `RetryPolicy`, `V7` schema extension (`event_id`, `UX_NOTIFICATIONS_EVENT_CHANNEL`, `next_retry_at`, `rendered_message`), and RabbitMQ consumer contracts.
+- **Rejected Suggestion #1 (Extra `EMAIL` Channel):** An initial design recommendation considered adding `EMAIL` alongside `SMS` and `PUSH` (as mentioned in an early Phase 2 guide). **Reason rejected:** `V1__initial_schema.sql` enforces `CHECK (channel IN ('SMS', 'PUSH'))` and `docs/team/API_CONTRACTS.md` explicitly warns not to add `EMAIL` without team/TA sign-off, so `EMAIL` was excluded.
+
+---
+
+### P4-02 – Notifications Domain, Application, and Retry Semantics
+
+- **Task:** Implement pure `com.paylink.notifications.domain` and `application` layers strictly decoupled from Spring, JPA, and RabbitMQ.
+- **Prompt Summary:** Implement `Notification`, `RetryPolicy`, `MessageTemplate`, `NotificationEventHandler`, `NotificationRetryService`, `NotificationQueryService`, and ports (`NotificationRepository`, `NotificationSender`, `CustomerContactPort`), then verify with `.\mvnw.cmd -B verify`.
+- **AI Response & Suggestions Evaluated:** Implemented separate per-channel SMS/PUSH processing, idempotency on `(eventId, channel)`, and port abstractions with mock unit tests.
+- **Rejected Suggestion #2 (Combining Initial Attempt & Retry Counter / Swallowing `FAILED -> SENT`):** During domain modeling, treating initial delivery failure as `retryCount = 1` would leave only 2 retries instead of the initial attempt + 3 retries required by `FR-23`. **Reason corrected:** Separated initial send (`retryCount = 0`) from scheduled retry attempts `1`, `2`, and `3`, transitioning to `UNDELIVERED` only after attempt `3` fails (`NotificationTest`, `NotificationRetryServiceTest`).
+
+---
+
+### P4-03 – Persistence, RabbitMQ Event Integration, and Reconciliation Module
+
+- **Task:** Integrate Accounts contact lookup, Payment `AFTER_COMMIT` RabbitMQ publishing (`payment.completed.v1` / `payment.failed.v1`), `V7` Notifications migration, `V8` Reconciliation migration, `SettlementMatchingEngine`, schedulers, and REST endpoints.
+- **Prompt Summary:** Complete `AccountsCustomerContactAdapter`, `SpringAfterCommitPaymentEventPublisher`, `PaymentNotificationRabbitListener`, `NotificationRetryScheduler`, and the full Reconciliation module (`CsvSettlementFileParser`, `ReconciliationService`, `DailyBillerReportService`, `NotificationController`, `ReconciliationController`).
+- **AI Response & Suggestions Evaluated:** Wired RabbitMQ durable topic exchange `paylink.events`, DLX/DLQ, nightly 02:00 reconciliation, and 147 passing automated tests.
+- **Rejected Suggestion #3 (Assuming Implicit Customer Push Opt-In):** Silently hardcoding `pushEnabled = true` in `CustomerNotificationContactService` was rejected because `CUSTOMERS` has no push-opt-in column; **Reason corrected:** Governed `pushEnabled` via explicit configuration (`paylink.accounts.default-push-enabled`), and documented the schema trade-off cleanly.
+- **Rejected Suggestion #4 (Modifying Existing Migrations or Running `docker compose down -v`):** Resetting the database volume or editing `V1`–`V6` to add columns was rejected per `ADR-002` and financial data preservation rules; **Reason enforced:** All schema extensions were added as sequential forward-only migrations (`V7`–`V10`).
+
+---
+
+### P4-04 – Live Integration Blocker Resolution (`PaymentWalletPort`, Fees, Staff JWT, Hibernate Lock, TopUpNet Callback)
+
+- **Task:** Resolve live Docker Compose runtime blockers preventing end-to-end payment, callback, and reconciliation API tests.
+- **Prompt Summary:** Implement `PaymentWalletPortAdapter`, seed `FEE_CONFIGS` (`V9`), enable `SUPPORT`/`ADMIN` login, fix callback `Content-Type`, and re-test against live Compose.
+- **AI Response & Corrections Verified Live:**
+  - **Corrected Bug #5 (Hibernate 7 Native Query `@Lock` Defect):** `WalletJpaRepository.findByIdForUpdate` combined `@Lock(LockModeType.PESSIMISTIC_WRITE)` with `nativeQuery = true` and SQL Server `WITH (UPDLOCK, ROWLOCK)`, causing HTTP `500` (`IllegalStateException: Illegal attempt to set lock mode for a native query`) on live payments. Removed `@Lock` while retaining SQL Server's `WITH (UPDLOCK, ROWLOCK)`.
+  - **Rejected Suggestion #6 (Public Staff Registration & Weakening Callback Media-Type Check):** Rather than allowing public `POST /api/v1/accounts/...` signup for `SUPPORT`/`ADMIN` roles (risking privilege escalation) or loosening Spring MVC `@RequestBody` media-type checks on `/callbacks/biller` for `application/octet-stream`, kept `SUPPORT`/`ADMIN` strictly config-provisioned (`PrivilegedAccountAuthProvider`, disabled by default) and fixed `MockBillers.sendCallback` to send `Content-Type: application/json`, verified with `PaymentCallbackControllerTest` and live Docker Compose callbacks.
+
+---
+
+### P4-05 – Technical Gap Closure, ArchUnit Boundaries, and Final Audit
+
+- **Task:** Close remaining brief gaps (`NetCoBatchAdapter`, ArchUnit NFR-04 enforcement, `AUDIT_LOG_ENTRIES` immutability checks, `FRAUD_RULES` `VELOCITY` seed, live AquaCo verification, CI/CD coverage gate, and documentation).
+- **Prompt Summary:** Add `NetCoBatchAdapter` + `V10__seed_netco_and_fraud_rules.sql`, add `ArchitectureRulesTest` with ArchUnit `1.5.1` (Java 25 compatible) including negative failure tests, harden `AuditLogEntryEntity` with `@Immutable`/`updatable=false`, add live AquaCo/NetCo/Fraud/Trigger verification, and update CI/CD and project documentation.
+- **AI Response & Corrections Verified Live:**
+  - **Corrected Choice #7 (Un-gated `self-hosted` CI Deploy Job & Outdated ArchUnit Version):** Initial GitHub Actions `deploy-local` design considerations flagged that running an ungated `self-hosted` job on every push to `main` would hang builds if no self-hosted runner is attached, and ArchUnit versions `< 1.4.0` fail on JDK 25 (`class file version 69`). Selected ArchUnit `1.5.1`, gated `deploy-local` behind `vars.ENABLE_LOCAL_DEPLOY == 'true'`, verified all `171` tests + `0` Checkstyle violations + `89.22%` domain line coverage + live AquaCo/NetCo/Fraud/Audit trigger checks against SQL Server and RabbitMQ.

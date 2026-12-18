@@ -1,0 +1,56 @@
+-- Extend Reconciliation tables for idempotency, report summaries, and difference review
+-- Owner: Reconciliation (Person 4)
+ALTER TABLE dbo.SETTLEMENT_FILES
+ADD content_hash VARCHAR(128) NULL,
+    total_lines INT NOT NULL
+        CONSTRAINT DF_SETTLEMENT_FILES_TOTAL_LINES DEFAULT 0,
+    matched_count INT NOT NULL
+        CONSTRAINT DF_SETTLEMENT_FILES_MATCHED_COUNT DEFAULT 0,
+    difference_count INT NOT NULL
+        CONSTRAINT DF_SETTLEMENT_FILES_DIFFERENCE_COUNT DEFAULT 0,
+    completed_at DATETIME2 NULL;
+GO
+
+CREATE UNIQUE INDEX UX_SETTLEMENT_FILES_BILLER_DATE_HASH
+ON dbo.SETTLEMENT_FILES(biller_id, business_date, content_hash)
+WHERE content_hash IS NOT NULL;
+GO
+
+CREATE INDEX IX_SETTLEMENT_FILES_DATE_BILLER
+ON dbo.SETTLEMENT_FILES(business_date, biller_id);
+GO
+
+ALTER TABLE dbo.SETTLEMENT_LINES
+ADD biller_status VARCHAR(30) NULL;
+GO
+
+ALTER TABLE dbo.RECONCILIATION_DIFFERENCES
+ADD paylink_reference VARCHAR(100) NULL,
+    biller_reference VARCHAR(150) NULL,
+    paylink_amount DECIMAL(19,2) NULL,
+    settlement_amount DECIMAL(19,2) NULL,
+    reviewed_by VARCHAR(150) NULL,
+    reviewed_at DATETIME2 NULL;
+GO
+
+ALTER TABLE dbo.RECONCILIATION_DIFFERENCES
+ADD CONSTRAINT CK_RECON_DIFFERENCE_TYPE CHECK (
+    difference_type IN (
+        'AMOUNT_MISMATCH',
+        'STATUS_MISMATCH',
+        'MISSING_AT_BILLER',
+        'MISSING_AT_PAYLINK',
+        'MISSING_SETTLEMENT_FILE'
+    )
+);
+GO
+
+ALTER TABLE dbo.RECONCILIATION_DIFFERENCES
+ADD CONSTRAINT CK_RECON_REVIEW_STATUS CHECK (
+    review_status IN ('PENDING', 'ACKNOWLEDGED', 'RESOLVED')
+);
+GO
+
+CREATE INDEX IX_RECON_DIFFERENCES_FILE_STATUS
+ON dbo.RECONCILIATION_DIFFERENCES(settlement_file_id, review_status);
+GO

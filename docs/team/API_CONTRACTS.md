@@ -89,3 +89,18 @@ Use plural resource names and nest only when the parent relationship is meaningf
 `GET /api/v1/accounts/wallets/{walletId}/balance`
 
 Proposed endpoint paths must be documented by their owning module before implementation. Do not invent a second route for a use case that another module already owns.
+
+## Notifications and Reconciliation Endpoints
+
+| Endpoint | Role | Purpose |
+|---|---|---|
+| `GET /api/v1/notifications` | CUSTOMER | List authenticated customer's recent notifications |
+| `GET /api/v1/notifications/payments/{paymentId}` | CUSTOMER (own), SUPPORT, ADMIN | List notifications for a payment |
+| `GET /api/v1/notifications/{notificationId}` | CUSTOMER (own), SUPPORT, ADMIN | Get individual notification details |
+| `POST /api/v1/reconciliation/settlement-files` | SUPPORT, ADMIN | Ingest and reconcile a biller settlement file |
+| `POST /api/v1/reconciliation/runs` | SUPPORT, ADMIN | Trigger daily reconciliation run |
+| `GET /api/v1/reconciliation/reports` | SUPPORT, ADMIN | List settlement reconciliation reports |
+| `GET /api/v1/reconciliation/reports/{settlementFileId}` | SUPPORT, ADMIN | Get detailed reconciliation report |
+| `GET /api/v1/reconciliation/differences` | SUPPORT, ADMIN | List reconciliation discrepancies |
+| `PATCH /api/v1/reconciliation/differences/{differenceId}` | SUPPORT, ADMIN | Acknowledge or resolve a discrepancy with note |
+| `GET /api/v1/reconciliation/daily-totals` | ADMIN | View daily payment, fee, commission, and failure totals per biller |

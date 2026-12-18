@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.paylink.fraud.infrastructure.persistence.entity.AccountBlockEntity;
+import com.paylink.fraud.infrastructure.persistence.entity.FraudRuleEntity;
 import com.paylink.fraud.infrastructure.persistence.repository.AccountBlockJpaRepository;
 import com.paylink.fraud.infrastructure.persistence.repository.FraudRuleJpaRepository;
 import com.paylink.payments.application.port.PaymentFraudQueryPort;
@@ -108,6 +109,31 @@ class FraudCheckServiceTest {
         eq("VELOCITY_EXCEEDED"),
         any(String.class),
         isNull());
+  }
+
+  @Test
+  void configuredDatabaseVelocityRuleOverridesFallbackDefaults() {
+    UUID accountId = UUID.randomUUID();
+    FraudRuleEntity velocityRule = org.mockito.Mockito.mock(FraudRuleEntity.class);
+    when(velocityRule.getRuleCode()).thenReturn("VELOCITY");
+    when(velocityRule.getConfigurationJson())
+        .thenReturn("{\"maxPayments\":2,\"windowSeconds\":30,\"blockMinutes\":15}");
+    when(rules.findByActiveTrueOrderByPriorityAsc()).thenReturn(List.of(velocityRule));
+    when(blocks.findByAccountTypeAndAccountIdAndActiveTrue("CUSTOMER", accountId))
+        .thenReturn(List.of());
+    when(paymentQueries.sumBillAmountSince(eq("CUSTOMER"), eq(accountId), any()))
+        .thenReturn(BigDecimal.ZERO);
+    when(paymentQueries.countPaymentRequestsSince(eq("CUSTOMER"), eq(accountId), any()))
+        .thenReturn(3L);
+    when(blocks.save(any(AccountBlockEntity.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    FraudDecision decision = service.evaluate(context(accountId, "50.00", "5000.00"));
+
+    assertEquals("VELOCITY_EXCEEDED", decision.reasonCode());
+    assertEquals(
+        "Too many payments; this account is blocked for 15 minutes", decision.message());
+    verify(blocks).save(any(AccountBlockEntity.class));
   }
 
   private void prepareNoBlock(UUID accountId) {

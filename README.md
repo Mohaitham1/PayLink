@@ -4,7 +4,7 @@
 
 PayLink is a backend software engineering project designed to support digital wallet operations and bill payments through integrated biller services.
 
-The platform is built using **Java 25** and **Spring Boot 4.2.0**, with **Microsoft SQL Server** for relational data storage. It uses a modular architecture to separate business responsibilities and support maintainable development.
+The platform is built using **Java 25** and **Spring Boot 4.2.0**, with **Microsoft SQL Server** for relational data storage. It follows a modular architecture designed to separate business responsibilities and support maintainable development.
 
 ---
 
@@ -25,6 +25,7 @@ The platform is built using **Java 25** and **Spring Boot 4.2.0**, with **Micros
 - [Security and Reliability](#security-and-reliability)
 - [Development Workflow](#development-workflow)
 - [Project Documentation](#project-documentation)
+- [Project Demo Video](#project-demo-video)
 
 ---
 
@@ -75,15 +76,15 @@ Key engineering concerns include:
 | Flyway | Database schema versioning and migrations |
 | Spring Validation | Request and data validation |
 | Spring Boot Actuator | Application monitoring capabilities |
-| Springdoc OpenAPI | OpenAPI 3 specification and Swagger UI |
+| Springdoc OpenAPI | OpenAPI specification and Swagger UI |
 | JUnit / Spring Boot Test | Automated testing |
 | Docker | Application containerization |
 | Docker Compose | Multi-container application orchestration |
-| RabbitMQ / Spring AMQP | Asynchronous module events (`payment.completed.v1`, `payment.failed.v1`) |
-| GitHub Actions | Continuous integration, JaCoCo gate, and Docker Compose smoke check |
-| Checkstyle | Google Java Style validation (`failsOnError=true`) |
-| ArchUnit | Automated NFR-04 / ADR-001 module-boundary & domain-purity tests |
-| JaCoCo | Automated line & branch coverage reporting (`> 70%` domain target) |
+| RabbitMQ / Spring AMQP | Asynchronous messaging |
+| GitHub Actions | Continuous integration and automated checks |
+| Checkstyle | Java code style validation |
+| ArchUnit | Architecture boundary testing |
+| JaCoCo | Code coverage reporting |
 
 ---
 
@@ -104,7 +105,7 @@ Business modules follow these main layers:
 
 This structure helps keep business logic separated from infrastructure details and makes individual modules easier to maintain and test.
 
-The project also uses design patterns such as Adapter, Factory, Strategy, State, and Chain of Responsibility in relevant business areas.
+The project also uses design patterns such as Adapter, Factory, Strategy, State, and Chain of Responsibility.
 
 ---
 
@@ -229,8 +230,8 @@ Open `.env` and replace the placeholder values with your own strong credentials.
 
 The application also requires:
 
-- `APP_ENCRYPTION_KEY`: a Base64-encoded 32-byte key.
-- `JWT_SECRET`: a unique random secret of at least 32 bytes.
+- `APP_ENCRYPTION_KEY`: A Base64-encoded 32-byte key.
+- `JWT_SECRET`: A unique random secret of at least 32 bytes.
 
 **PowerShell key generation:**
 
@@ -265,14 +266,7 @@ This command:
 5. Runs the database initialization service.
 6. Starts the Spring Boot application after its required services are ready.
 
-Optional staff (`SUPPORT` and `ADMIN`) JWT logins can be enabled in `.env` by setting `PAYLINK_SUPPORT_USERNAME` / `PAYLINK_SUPPORT_PASSWORD` (or `PAYLINK_SUPPORT_PASSWORD_HASH`) and `PAYLINK_ADMIN_USERNAME` / `PAYLINK_ADMIN_PASSWORD`; when left blank, privileged logins are disabled.
-
-Two-command quick start (after copying and editing `.env`):
-
-```bash
-cp .env.example .env   # PowerShell: Copy-Item .env.example .env
-docker compose up --build -d
-```
+Optional staff (`SUPPORT` and `ADMIN`) JWT logins can be enabled in `.env` using the corresponding username and password variables. When left blank, privileged logins are disabled.
 
 ### Step 3 — Verify the Containers
 
@@ -283,8 +277,6 @@ docker compose ps
 Check that the database and RabbitMQ containers are healthy and the application container is running.
 
 ### Step 4 — Access the Application
-
-Open:
 
 - Application: `http://localhost:8080/`
 - Health endpoint: `http://localhost:8080/health`
@@ -346,9 +338,6 @@ When running the complete Docker Compose stack, the following services are avail
 
 RabbitMQ management credentials are configured in the local `.env` file.
 
-`docker compose up --build -d` also starts `mock-billers` (ElectroCo v2 `9101` signed JSON/piasters, AquaCo `9102` XML, TopUpNet `9103` async callback). `NetCo` is implemented inside PayLink as a daily batch CSV adapter (`NetCoBatchAdapter`, `NETCO`) integrated with nightly settlement reconciliation. Change mock runtime behavior with:
-`curl -X POST "http://localhost:9101/control?mode=slow"`. Details: `mock-billers/README.md`
-and `docs/design/biller-mock-contract.md`.
 ### Mock Biller Controls
 
 The mock billers provide different response modes for integration and failure-handling tests.
@@ -373,13 +362,17 @@ For additional mock-biller details and test scenarios, see [`mock-billers/README
 
 PayLink uses Springdoc OpenAPI to expose its API specification and Swagger UI.
 
-The OpenAPI document is available at `http://localhost:8080/v3/api-docs` (38 operations across 37 paths), and Swagger UI is available at `http://localhost:8080/swagger-ui.html`. Contracts are documented in `docs/team/API_CONTRACTS.md` and `docs/team/EVENT_CONTRACTS.md`.
 After starting the application, access:
 
 - **Swagger UI:** `http://localhost:8080/swagger-ui.html`
 - **OpenAPI JSON:** `http://localhost:8080/v3/api-docs`
 
-These endpoints provide an interactive way to inspect the available API operations, request parameters, and response schemas.
+The OpenAPI document provides an interactive way to inspect available API operations, request parameters, and response schemas.
+
+Additional API and event contracts are available in:
+
+- `docs/team/API_CONTRACTS.md`
+- `docs/team/EVENT_CONTRACTS.md`
 
 ---
 
@@ -407,9 +400,7 @@ Database migration scripts are located in:
 src/main/resources/db/migration/
 ```
 
-The repository currently includes versioned migrations from V1 through V10.
-
-Flyway applies the available migrations during application startup. Hibernate uses schema validation rather than automatically creating or updating the database schema.
+Flyway applies the available versioned migrations during application startup. Hibernate uses schema validation rather than automatically creating or updating the database schema.
 
 New database changes should be added through new migration scripts instead of manually modifying an existing migration.
 
@@ -442,8 +433,9 @@ The Maven verification lifecycle includes:
 
 ### Code Coverage
 
-The test suite includes 171 automated unit, WebMvc slice, RabbitMQ listener/publisher, ArchUnit modular-boundary, and repository/adapter tests (`0` failures, `0` skipped, `0` Checkstyle violations). JaCoCo measures **89.22% combined domain line coverage** and **79.17% domain branch coverage** (exceeding the 70% NFR-06 target). GitHub Actions runs Maven verification, enforces the 70% domain coverage gate, uploads the JaCoCo report, and runs a Docker Compose smoke test against `/health`, `/v3/api-docs`, and RabbitMQ.
-JaCoCo generates the HTML coverage report at:
+The test suite includes automated unit, WebMvc slice, RabbitMQ listener/publisher, ArchUnit modular-boundary, and repository/adapter tests.
+
+JaCoCo measures code coverage and generates an HTML report at:
 
 ```text
 target/site/jacoco/index.html
@@ -545,6 +537,14 @@ Additional project resources are maintained in the `docs/` directory.
 | `docs/requirements/` | Functional and non-functional requirements |
 | `docs/team/` | Team onboarding and integration-related information |
 | `docs/PayLink-Prompt-Log.md` | AI prompt log |
+
+---
+
+## Project Demo Video
+
+Watch the PayLink project demonstration:
+
+[**Watch PayLink Demo Video on Google Drive**](https://drive.google.com/file/d/1HUD19Nny45z5YWMtt9r871DO329jgQXW/view?usp=sharing)
 
 ---
 

@@ -2,11 +2,9 @@
 package com.paylink.accounts.infrastructure.persistence.repository;
 
 import com.paylink.accounts.infrastructure.persistence.entity.WalletEntity;
-import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -28,7 +26,7 @@ public interface WalletJpaRepository extends JpaRepository<WalletEntity, UUID> {
   Optional<String> findCustomerVerificationLevelByWalletId(
       @Param("walletId") UUID walletId);
 
-  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  // SQL Server native query already enforces row-level UPDLOCK without JPA @Lock metadata.
   @Query(
       value =
           "SELECT * FROM dbo.WALLETS WITH (UPDLOCK, ROWLOCK) WHERE id = :walletId",

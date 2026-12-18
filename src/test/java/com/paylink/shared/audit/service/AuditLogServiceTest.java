@@ -10,8 +10,11 @@ import static org.mockito.Mockito.when;
 
 import com.paylink.shared.audit.entity.AuditLogEntryEntity;
 import com.paylink.shared.audit.repository.AuditLogJpaRepository;
+import jakarta.persistence.Column;
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.UUID;
+import org.hibernate.annotations.Immutable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -84,5 +87,16 @@ class AuditLogServiceTest {
             auditLogService.record(" ", "ACTION", "WALLET", null, null, "REASON_CODE", null, null));
 
     verify(auditLogRepository, never()).save(any(AuditLogEntryEntity.class));
+  }
+
+  @Test
+  void auditEntityIsMarkedImmutableWithNonUpdatableColumns() {
+    assertNotNull(AuditLogEntryEntity.class.getAnnotation(Immutable.class));
+    for (Field field : AuditLogEntryEntity.class.getDeclaredFields()) {
+      Column column = field.getAnnotation(Column.class);
+      if (column != null) {
+        assertEquals(false, column.updatable(), "Column must be non-updatable: " + field.getName());
+      }
+    }
   }
 }

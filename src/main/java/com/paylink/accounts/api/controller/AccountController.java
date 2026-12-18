@@ -75,14 +75,16 @@ public class AccountController {
   }
 
   /**
-   * Logs a customer or an agent in.
+   * Logs a customer, agent, support, or admin account in.
    *
    * @param request the role, identifier and password
    * @return 200 with the access and refresh tokens
    */
   @Operation(
       summary = "Login",
-      description = "Authenticates a customer or agent and returns access and refresh tokens.")
+      description =
+          "Authenticates a customer, agent, support, or admin account and returns access and"
+              + " refresh tokens.")
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Login successful"),
       @ApiResponse(responseCode = "400", description = "Invalid login data"),

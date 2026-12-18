@@ -252,6 +252,7 @@ public final class MockBillers {
 
   private static void sendCallback(String url, String payload) throws Exception {
     HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+        .header("Content-Type", "application/json")
         .header("X-Biller-Secret", CALLBACK_SECRET)
         .header("X-Callback-Secret", CALLBACK_SECRET)
         .POST(HttpRequest.BodyPublishers.ofString(payload))

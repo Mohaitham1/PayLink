@@ -36,6 +36,11 @@ Hibernate validates the entity mapping against the database schema; it does not 
 2. **Manual database changes:** Rejected because changes would be difficult to reproduce consistently across developer environments.
 3. **Flyway migrations (chosen):** Provides ordered, version-controlled SQL changes that can be reviewed and applied consistently.
 
+## Alternatives Considered
+
+1. **Hibernate `ddl-auto=update` automatic schema generation (Rejected):** Uncontrolled schema mutations across four developer branches cause race conditions, cannot express SQL Server triggers (`TR_AUDIT_LOG_ENTRIES_IMMUTABLE`) or partial unique indexes (`UX_WALLETS_CUSTOMER`), and risk silent financial data loss.
+2. **Per-module independent database schemas or separate SQL Server instances (Rejected):** Complicates foreign-key integrity between `PAYMENTS`, `HOLDS`, `NOTIFICATIONS`, and `RECONCILIATION_DIFFERENCES` inside a single modular monolith.
+
 ## Consequences
 
 - Schema changes are committed as Flyway migration files.

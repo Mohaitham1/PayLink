@@ -47,4 +47,12 @@ Package convention: `com.paylink.<module>.{api, application, domain, infrastruct
 * **Why:** it is simple to build, test and deploy for a 4-person team, keeps business logic independent from SQL Server and biller protocols, and meets the modifiability goal.
 * **Rejected: microservices now.** Too much operational cost and distributed-transaction risk for money handling at this stage.
 * **Rejected: plain layered monolith without ports.** Faster at first, but biller details would leak into the payment code and break modifiability.
-* **Phase 2 evolution:** move Notifications and Reconciliation to an event-driven style (message broker) and record the decision, with these alternatives, in `docs/adr/`.
+* **Phase 2 status:** Notifications and Reconciliation are decoupled from Payment Processing via RabbitMQ (`paylink.events` / `payment.completed.v1` / `payment.failed.v1`), and modular boundaries + NFR-04 rules are verified automatically by ArchUnit (`ArchitectureRulesTest`).
+
+## 6. Quality Attribute Analysis
+
+| Quality Attribute | Architectural Mechanisms | Evidence / Trade-offs |
+|---|---|---|
+| **Performance** (`NFR-03`) | Hold placement and hold capture run in short transactions (`UPDLOCK`/`ROWLOCK`), while external biller HTTP/XML calls run **outside** database transactions so DB connections/locks are never held waiting on a 10 s biller timeout. | Eliminates lock starvation during slow biller responses (AquaCo 2–4 s). Trade-off: requires an explicit `SentToBiller` -> `Unknown` reconciliation path. Load testing (100 req/s for 60 s) remains an external manual benchmark. |
+| **Availability & Resilience** | Per-biller `10 s` HTTP timeouts convert transient I/O, 5xx, and timeouts into `TIMED_OUT -> Unknown` without losing funds. RabbitMQ uses durable queues, dead-letter exchanges (`paylink.events.dlx`), and after-commit publishing so broker or SMS/Push outages never roll back payments. Failed notifications retry 3 times (`1, 5, 15 min`). | Preserves payment availability when RabbitMQ or SMS/Push providers degrade. Trade-off: `AFTER_COMMIT` publishing can drop an event if the JVM crashes between DB commit and broker ack (mitigated later by a transactional outbox). |
+| **Modifiability** (`NFR-04`) | Modules interact only through `*.application.port` interfaces and DTOs; external billers sit behind `BillerAdapter` + `BillerAdapterFactory`. ElectroCo API v2 and NetCo batch CSV touched only `com.paylink.billers`, config, and seed migrations. | Enforced continuously by `ArchitectureRulesTest` (ArchUnit 1.5.1) asserting zero external references to concrete biller adapters and zero framework imports inside domain packages (`89.22%` domain line coverage). |

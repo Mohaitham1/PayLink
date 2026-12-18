@@ -49,6 +49,8 @@ docker compose down
 - Before a release that changes financial tables, take a database backup and record the migration version.
 - After rollback, verify `/health`, `/v3/api-docs`, login, wallet balance, and the relevant payment smoke tests.
 
-## CI deployment check
+## CI/CD and local main deployment
 
-GitHub Actions creates an isolated temporary `.env`, builds the Docker image through Compose, starts SQL Server, RabbitMQ, and the app, checks `/health` and `/v3/api-docs`, verifies RabbitMQ, then destroys the temporary stack and volumes. It does not publish credentials or deploy to a shared production environment.
+GitHub Actions (`.github/workflows/ci.yml`) runs two stages:
+1. **`build` job (`ubuntu-latest`, every push & PR):** runs `./mvnw -B clean verify` (compilation, 171 tests, Checkstyle, ArchUnit, JaCoCo), enforces >= 70% domain line coverage, uploads the JaCoCo report, starts the full Compose stack with temporary CI credentials, checks `/health`, `/v3/api-docs`, and RabbitMQ, and tears down only the temporary CI stack.
+2. **`deploy-local` job (`self-hosted`, pushes to `main` when `vars.ENABLE_LOCAL_DEPLOY == 'true'`):** deploys on the registered local Docker host using `docker compose up --build -d` (**preserving existing volumes**) and verifies `/health` and `/v3/api-docs`. If no GitHub `self-hosted` runner is registered/enabled, local deployment uses the identical two-step Compose update (`docker compose up --build -d`) without `down -v`.

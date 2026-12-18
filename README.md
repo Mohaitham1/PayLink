@@ -73,18 +73,17 @@ Key engineering concerns include:
 | Microsoft SQL Server 2022 | Relational database |
 | Microsoft JDBC Driver | Java-to-SQL Server connectivity |
 | Flyway | Database schema versioning and migrations |
-| Spring Validation | Request validation |
-| JJWT | JWT-related token functionality |
-| Spring Security Crypto | Cryptographic utilities |
-| Spring Boot Actuator | Application monitoring support |
-| Springdoc OpenAPI | OpenAPI specification and Swagger UI |
-| JUnit / Mockito | Automated testing |
-| JaCoCo | Code coverage reporting |
-| Checkstyle | Java code style validation |
+| Spring Validation | Request and data validation |
+| Spring Boot Actuator | Application monitoring capabilities |
+| Springdoc OpenAPI | OpenAPI 3 specification and Swagger UI |
+| JUnit / Spring Boot Test | Automated testing |
 | Docker | Application containerization |
-| Docker Compose | Multi-container orchestration |
-| RabbitMQ / Spring AMQP | Messaging and asynchronous communication |
-| GitHub Actions | Continuous integration |
+| Docker Compose | Multi-container application orchestration |
+| RabbitMQ / Spring AMQP | Asynchronous module events (`payment.completed.v1`, `payment.failed.v1`) |
+| GitHub Actions | Continuous integration, JaCoCo gate, and Docker Compose smoke check |
+| Checkstyle | Google Java Style validation (`failsOnError=true`) |
+| ArchUnit | Automated NFR-04 / ADR-001 module-boundary & domain-purity tests |
+| JaCoCo | Automated line & branch coverage reporting (`> 70%` domain target) |
 
 ---
 
@@ -266,6 +265,15 @@ This command:
 5. Runs the database initialization service.
 6. Starts the Spring Boot application after its required services are ready.
 
+Optional staff (`SUPPORT` and `ADMIN`) JWT logins can be enabled in `.env` by setting `PAYLINK_SUPPORT_USERNAME` / `PAYLINK_SUPPORT_PASSWORD` (or `PAYLINK_SUPPORT_PASSWORD_HASH`) and `PAYLINK_ADMIN_USERNAME` / `PAYLINK_ADMIN_PASSWORD`; when left blank, privileged logins are disabled.
+
+Two-command quick start (after copying and editing `.env`):
+
+```bash
+cp .env.example .env   # PowerShell: Copy-Item .env.example .env
+docker compose up --build -d
+```
+
 ### Step 3 — Verify the Containers
 
 ```bash
@@ -338,6 +346,9 @@ When running the complete Docker Compose stack, the following services are avail
 
 RabbitMQ management credentials are configured in the local `.env` file.
 
+`docker compose up --build -d` also starts `mock-billers` (ElectroCo v2 `9101` signed JSON/piasters, AquaCo `9102` XML, TopUpNet `9103` async callback). `NetCo` is implemented inside PayLink as a daily batch CSV adapter (`NetCoBatchAdapter`, `NETCO`) integrated with nightly settlement reconciliation. Change mock runtime behavior with:
+`curl -X POST "http://localhost:9101/control?mode=slow"`. Details: `mock-billers/README.md`
+and `docs/design/biller-mock-contract.md`.
 ### Mock Biller Controls
 
 The mock billers provide different response modes for integration and failure-handling tests.
@@ -362,6 +373,7 @@ For additional mock-biller details and test scenarios, see [`mock-billers/README
 
 PayLink uses Springdoc OpenAPI to expose its API specification and Swagger UI.
 
+The OpenAPI document is available at `http://localhost:8080/v3/api-docs` (38 operations across 37 paths), and Swagger UI is available at `http://localhost:8080/swagger-ui.html`. Contracts are documented in `docs/team/API_CONTRACTS.md` and `docs/team/EVENT_CONTRACTS.md`.
 After starting the application, access:
 
 - **Swagger UI:** `http://localhost:8080/swagger-ui.html`
@@ -395,7 +407,7 @@ Database migration scripts are located in:
 src/main/resources/db/migration/
 ```
 
-The repository currently includes versioned migrations from `V1` through `V6`.
+The repository currently includes versioned migrations from V1 through V10.
 
 Flyway applies the available migrations during application startup. Hibernate uses schema validation rather than automatically creating or updating the database schema.
 
@@ -430,6 +442,7 @@ The Maven verification lifecycle includes:
 
 ### Code Coverage
 
+The test suite includes 171 automated unit, WebMvc slice, RabbitMQ listener/publisher, ArchUnit modular-boundary, and repository/adapter tests (`0` failures, `0` skipped, `0` Checkstyle violations). JaCoCo measures **89.22% combined domain line coverage** and **79.17% domain branch coverage** (exceeding the 70% NFR-06 target). GitHub Actions runs Maven verification, enforces the 70% domain coverage gate, uploads the JaCoCo report, and runs a Docker Compose smoke test against `/health`, `/v3/api-docs`, and RabbitMQ.
 JaCoCo generates the HTML coverage report at:
 
 ```text

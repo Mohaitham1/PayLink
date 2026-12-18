@@ -1,8 +1,8 @@
 # ADR-003: Shared Authentication and Audit Conventions
 
-- **Status:** Accepted
-- **Date:** 2026-12-06
-- **Decision owners:** PayLink project team
+- Status: Accepted (implemented; config-provisioned SUPPORT/ADMIN auth added)
+- Date: 2026-12-06 (updated 2026-12-18)
+- Decision owners: Integration Lead and all module owners
 
 ## Context
 

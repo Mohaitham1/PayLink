@@ -58,6 +58,8 @@ class ElectroCoAdapterTest {
     var result = adapter(5).inquire(new BillInquiryRequest(Map.of("meter_number", "12345678")));
 
     assertEquals(new BigDecimal("350.00"), result.amountDue().amount());
+    assertEquals(
+        signer.sign("GET", "/api/v2/bills?meter_no=12345678", ""), server.lastSignature());
   }
 
   @Test
@@ -121,5 +123,16 @@ class ElectroCoAdapterTest {
     server.on("/api/v2/payments/", 404, "{\"error\":\"PAYMENT_NOT_FOUND\"}");
 
     assertEquals(PaymentOutcome.NOT_FOUND, adapter(5).queryStatus("PL-1").outcome());
+  }
+
+  @Test
+  void queryStatusOfPaidPaymentIsConfirmedWithSignature() {
+    server.on("/api/v2/payments/", 200, "{\"result\":\"PAID\",\"txn_id\":\"EC-PL-1\"}");
+
+    BillerPaymentResult result = adapter(5).queryStatus("PL-1");
+
+    assertEquals(PaymentOutcome.CONFIRMED, result.outcome());
+    assertEquals("EC-PL-1", result.billerReference());
+    assertEquals(signer.sign("GET", "/api/v2/payments/PL-1", ""), server.lastSignature());
   }
 }

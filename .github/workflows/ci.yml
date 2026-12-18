@@ -29,6 +29,41 @@ jobs:
       - name: Verify project and generate coverage
         run: ./mvnw -B clean verify
 
+      - name: Report JaCoCo coverage summary and enforce domain threshold
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          root = ET.parse("target/site/jacoco/jacoco.xml").getroot()
+          def pct(cov, mis):
+              total = cov + mis
+              return (100.0 * cov / total) if total else 0.0
+          tot_line = next(c for c in root.findall("counter") if c.attrib["type"] == "LINE")
+          tot_branch = next(c for c in root.findall("counter") if c.attrib["type"] == "BRANCH")
+          dom_l_cov = dom_l_mis = dom_b_cov = dom_b_mis = 0
+          for pkg in root.findall("package"):
+              name = pkg.attrib["name"]
+              if name.endswith("/domain") or "/domain/" in name:
+                  for c in pkg.findall("counter"):
+                      if c.attrib["type"] == "LINE":
+                          dom_l_cov += int(c.attrib["covered"])
+                          dom_l_mis += int(c.attrib["missed"])
+                      elif c.attrib["type"] == "BRANCH":
+                          dom_b_cov += int(c.attrib["covered"])
+                          dom_b_mis += int(c.attrib["missed"])
+          dom_line_pct = pct(dom_l_cov, dom_l_mis)
+          summary = (
+              f"Overall Line: {tot_line.attrib['covered']}/{int(tot_line.attrib['covered'])+int(tot_line.attrib['missed'])} ({pct(int(tot_line.attrib['covered']), int(tot_line.attrib['missed'])):.2f}%)\n"
+              f"Overall Branch: {tot_branch.attrib['covered']}/{int(tot_branch.attrib['covered'])+int(tot_branch.attrib['missed'])} ({pct(int(tot_branch.attrib['covered']), int(tot_branch.attrib['missed'])):.2f}%)\n"
+              f"Domain Line: {dom_l_cov}/{dom_l_cov+dom_l_mis} ({dom_line_pct:.2f}%)\n"
+              f"Domain Branch: {dom_b_cov}/{dom_b_cov+dom_b_mis} ({pct(dom_b_cov, dom_b_mis):.2f}%)\n"
+          )
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+              fh.write("### JaCoCo Coverage\n```\n" + summary + "```\n")
+          assert dom_line_pct >= 70.0, f"Domain line coverage {dom_line_pct:.2f}% < 70%"
+          PY
+
       - name: Upload JaCoCo coverage report
         if: always()
         uses: actions/upload-artifact@v4
@@ -90,3 +125,29 @@ jobs:
       - name: Stop Docker Compose stack
         if: always()
         run: docker compose down -v
+
+  deploy-local:
+    name: Local Compose deploy on main (self-hosted)
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_LOCAL_DEPLOY == 'true'
+    runs-on: self-hosted
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+
+      - name: Build and update local stack (preserve volumes)
+        run: docker compose up --build -d
+
+      - name: Verify local deployment health
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:8080/health \
+              && curl --fail --silent http://localhost:8080/v3/api-docs >/dev/null; then
+              echo "Local deployment health check passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose ps
+          docker compose logs --no-color --tail 100 app
+          exit 1

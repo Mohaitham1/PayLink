@@ -40,4 +40,7 @@ public interface PaymentJpaRepository extends JpaRepository<PaymentEntity, UUID>
   java.util.Optional<PaymentEntity> findByIdAndCustomerId(UUID id, UUID customerId);
 
   java.util.Optional<PaymentEntity> findByIdAndAgentId(UUID id, UUID agentId);
+
+  List<PaymentEntity> findByBillerServiceIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+      java.util.Collection<UUID> billerServiceIds, Instant fromInclusive, Instant toExclusive);
 }

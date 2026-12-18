@@ -2,6 +2,7 @@ package com.paylink.accounts.application.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -20,6 +21,7 @@ import com.paylink.accounts.infrastructure.persistence.repository.CustomerJpaRep
 import com.paylink.accounts.infrastructure.persistence.repository.WalletJpaRepository;
 import com.paylink.shared.audit.service.AuditLogService;
 import com.paylink.shared.exception.DomainExceptions;
+import com.paylink.shared.security.enums.Role;
 import com.paylink.shared.security.service.PasswordService;
 import com.paylink.shared.security.service.TokenService;
 import java.util.Optional;
@@ -125,6 +127,52 @@ class AccountServiceTest {
     assertThrows(
         DomainExceptions.UnauthorizedRequestException.class,
         () -> accountService.login(new LoginRequest("CUSTOMER", "01012345678", "wrong")));
+  }
+
+  @Test
+  void loginSupportAndAdminUsesConfiguredProviderAndDoesNotRequireWallet() {
+    UUID supportId = UUID.fromString("00000000-0000-0000-0000-000000000101");
+    PrivilegedAccountAuthProvider provider =
+        new PrivilegedAccountAuthProvider(
+            passwordService,
+            supportId.toString(),
+            "support@paylink.local",
+            "",
+            "SupportPass#1",
+            "",
+            "",
+            "",
+            "");
+
+    AccountService service =
+        new AccountService(
+            customerRepository,
+            agentRepository,
+            walletRepository,
+            passwordService,
+            tokenService,
+            auditLogService,
+            provider);
+
+    when(tokenService.generateAccessToken(supportId.toString(), Role.SUPPORT.name()))
+        .thenReturn("support-access");
+    when(tokenService.generateRefreshToken(supportId.toString(), Role.SUPPORT.name()))
+        .thenReturn("support-refresh");
+
+    AuthResponse response =
+        service.login(new LoginRequest("SUPPORT", "support@paylink.local", "SupportPass#1"));
+
+    assertEquals(supportId, response.accountId());
+    assertNull(response.walletId());
+    assertEquals("SUPPORT", response.role());
+    assertEquals("support-access", response.accessToken());
+
+    assertThrows(
+        DomainExceptions.UnauthorizedRequestException.class,
+        () -> service.login(new LoginRequest("ADMIN", "admin@paylink.local", "anything")));
+    assertThrows(
+        DomainExceptions.BadRequestException.class,
+        () -> service.login(new LoginRequest("SUPERUSER", "x", "y")));
   }
 }
 

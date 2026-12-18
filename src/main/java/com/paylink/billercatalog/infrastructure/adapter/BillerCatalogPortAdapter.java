@@ -7,6 +7,7 @@ import com.paylink.billercatalog.domain.repository.BillerCatalogRepository;
 import com.paylink.shared.exception.DomainExceptions;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,5 +52,17 @@ public class BillerCatalogPortAdapter implements BillerCatalogPort {
         service.maxAmount(),
         biller.active() && service.active(),
         requiredInputs);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Optional<String> findBillerNameByServiceId(UUID serviceId) {
+    if (serviceId == null) {
+      return Optional.empty();
+    }
+    return repository
+        .findServiceById(serviceId)
+        .flatMap(service -> repository.findBillerById(service.billerId()))
+        .map(Biller::name);
   }
 }

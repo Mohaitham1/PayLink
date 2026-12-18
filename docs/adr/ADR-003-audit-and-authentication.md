@@ -6,25 +6,37 @@
 
 ## Context
 
-Registration, login, role-based access, and auditability are cross-cutting requirements. Implementing separate versions in each module would cause inconsistent token handling and missing audit records.
+Authentication, authorization, and audit logging are cross-cutting concerns used by multiple PayLink modules.
 
-## Proposed decision
+Implementing these concerns independently in each module could result in inconsistent token handling, duplicated security logic, and inconsistent audit records. The project therefore needs shared security and audit components with consistent conventions for module owners.
 
-- Reuse `TokenService`, `PasswordService`, `EncryptionService`, `@Authenticated`, and `@AuthorizedRole` from `com.paylink.shared.security`.
-- Keep authentication opt-in at controller/method level; public registration and login remain public.
-- Define one role matrix before protecting admin/support endpoints.
-- Reuse `AuditLogService` from `com.paylink.shared.audit`.
-- Every business/admin action that changes money, identity, payment state, access, or configuration writes an audit row in the same transaction.
-- Audit records must not contain secrets or raw credentials.
-- Audit records enforce append-only immutability via Hibernate (`@Immutable`, `updatable = false`) and SQL Server trigger `TR_AUDIT_LOG_ENTRIES_IMMUTABLE`.
+## Decision
+
+PayLink uses shared security and audit components from the `com.paylink.shared` package.
+
+The shared security functionality includes:
+
+- `TokenService` for token-related operations.
+- `PasswordService` for password-related operations.
+- `EncryptionService` for encryption-related operations.
+- `@Authenticated` and `@AuthorizedRole` for endpoint-level authentication and authorization rules.
+
+Authentication and authorization are applied at controller or method level according to the endpoint's access requirements. Public registration and login endpoints remain accessible without prior authentication.
+
+Modules use the shared `AuditLogService` when recording auditable business or administrative actions. Audit records must not contain passwords, tokens, encryption keys, or other raw credentials.
+
+Each module is responsible for applying the shared conventions to the endpoints and business operations it owns.
 
 ## Alternatives Considered
 
-1. **JPA entity listeners or database polling without explicit service calls (Rejected):** Cannot require mandatory free-text `reason` for Support/Admin actions or guarantee atomic `Propagation.MANDATORY` rollback with business mutations.
-2. **Public `/register` endpoint accepting an arbitrary `role` parameter (Rejected):** Exposes trivial privilege escalation to `ADMIN`/`SUPPORT`; privileged staff accounts remain strictly configuration-provisioned (`PrivilegedAccountAuthProvider`), disabled by default unless configured.
+1. **Separate security and audit implementations in each module:** Rejected because it would duplicate logic and make consistent policy enforcement harder.
+2. **Shared security and audit components (chosen):** Centralizes common functionality while allowing modules to apply it at their own entry points and business operations.
 
 ## Consequences
 
-- The Integration Lead coordinates login/refresh and role policy.
-- Each module owner protects its own endpoints and emits audit records.
-- Team approval is required before adding roles or changing token policy.
+- Modules reuse shared security and audit services instead of creating independent implementations.
+- Endpoint access rules remain explicit at controller or method level.
+- Public endpoints must be intentionally identified and kept public.
+- Module owners are responsible for applying authentication, authorization, and audit logging to their respective functionality.
+- Audit data must be reviewed to ensure it does not expose secrets or raw credentials.
+- Changes to shared token or authorization conventions must be coordinated across affected modules.

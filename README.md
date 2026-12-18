@@ -407,7 +407,7 @@ Database migration scripts are located in:
 src/main/resources/db/migration/
 ```
 
-The repository currently includes versioned migrations from `V1` through `V6`.
+The repository currently includes versioned migrations from V1 through V10.
 
 Flyway applies the available migrations during application startup. Hibernate uses schema validation rather than automatically creating or updating the database schema.
 
